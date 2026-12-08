@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>윤아의 우리집 대가족</title>
+<style>
+  :root { --hud-bg: rgba(255,255,255,0.92); --text: #1f2937; }
+  * { box-sizing: border-box; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    background: #86efac;
+    font-family: "Jua", "Pretendard", -apple-system, BlinkMacSystemFont, sans-serif;
+    touch-action: none;
+  }
+  #wrap { position: relative; width: 100%; height: 100%; overflow: hidden; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .hud {
+    position: absolute; top: max(8px, env(safe-area-inset-top));
+    left: 10px; right: 10px;
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 5px;
+    pointer-events: none; z-index: 10; flex-wrap: wrap;
+  }
+  .hud-group { display: flex; align-items: center; gap: 5px; pointer-events: auto; flex-wrap: wrap; }
+  .pill {
+    background: var(--hud-bg); color: var(--text);
+    padding: 5px 9px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.14); border: 2px solid #fff; white-space: nowrap;
+  }
+  .pill.alert { background: #fef08a; color: #92400e; border-color: #f59e0b; animation: pulse 1.2s infinite; }
+  .pill.danger { background: #fecaca; color: #991b1b; border-color: #ef4444; animation: pulse 0.9s infinite; }
+  @keyframes pulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.04);} }
+
+  .btn-pill {
+    cursor: pointer; border: 2px solid #fff;
+    background: linear-gradient(180deg, #ff7aa8, #ff477e);
+    color: #fff; font-family: inherit; font-size: 12px; font-weight: 700;
+    padding: 5px 9px; border-radius: 999px;
+    box-shadow: 0 3px 10px rgba(255,71,126,0.35);
+  }
+  .btn-pill.blue { background: linear-gradient(180deg, #60a5fa, #3b82f6); box-shadow: 0 3px 10px rgba(59,130,246,0.35); }
+  .btn-pill.dark { background: #334155; box-shadow: 0 3px 10px rgba(0,0,0,0.22); }
+  .btn-pill:active { transform: scale(0.94); }
+
+  #toast {
+    position: absolute; top: calc(max(8px, env(safe-area-inset-top)) + 72px);
+    left: 50%; transform: translateX(-50%) translateY(-10px);
+    background: rgba(17,24,39,0.9); color: #fff;
+    padding: 8px 16px; border-radius: 999px; font-size: 13px; font-weight: 700;
+    opacity: 0; pointer-events: none; transition: all 0.25s ease; z-index: 25;
+    max-width: 90vw; text-align: center;
+  }
+  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .controls {
+    position: absolute; left: 14px; right: 14px;
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 15;
+  }
+  .dpad {
+    display: grid; grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 46px);
+    gap: 4px; pointer-events: auto;
+  }
+  .pad-btn {
+    border-radius: 14px; border: 2.5px solid rgba(255,255,255,0.92);
+    background: rgba(255,255,255,0.62); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+    font-size: 19px; font-weight: 800; color: #1f2937;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.16); cursor: pointer; touch-action: none;
+  }
+  .pad-btn.active { transform: scale(0.9); background: rgba(255,255,255,0.95); }
+  .pad-empty { pointer-events: none; }
+
+  .action-btn {
+    min-width: 96px; height: 82px; padding: 0 15px; border-radius: 26px;
+    background: linear-gradient(180deg, #ff7aa8, #ff477e);
+    color: #fff; font-size: 15px; font-weight: 800; font-family: inherit;
+    border: 3px solid #fff; box-shadow: 0 6px 18px rgba(255,71,126,0.42);
+    pointer-events: auto; cursor: pointer; touch-action: none;
+  }
+  .action-btn:active { transform: scale(0.92); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.58);
+    display: none; align-items: center; justify-content: center;
+    padding: 18px; z-index: 40;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 100%; max-width: 420px; background: #fff; border-radius: 24px; padding: 18px;
+    box-shadow: 0 20px 45px rgba(0,0,0,0.3); max-height: 84vh; overflow-y: auto;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+  .modal-title { font-size: 19px; font-weight: 800; color: #111827; margin: 0; }
+  .close-btn {
+    border: none; background: #f3f4f6; color: #374151;
+    width: 32px; height: 32px; border-radius: 50%; font-size: 16px; font-weight: 700; cursor: pointer;
+  }
+  .card-list { display: flex; flex-direction: column; gap: 10px; }
+  .item-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    background: #f9fafb; border: 2px solid #e5e7eb; border-radius: 16px; padding: 11px 13px;
+  }
+  .item-info { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+  .item-emoji { font-size: 26px; flex-shrink: 0; }
+  .item-name { font-size: 15px; font-weight: 800; color: #111827; }
+  .item-sub { font-size: 12px; color: #4b5563; margin-top: 2px; }
+  .mini-btn {
+    border: none; border-radius: 12px; padding: 8px 12px; font-family: inherit;
+    font-size: 13px; font-weight: 800; cursor: pointer; color: #fff;
+    background: linear-gradient(180deg, #ff7aa8, #ff477e); white-space: nowrap; flex-shrink: 0;
+  }
+  .mini-btn.green { background: linear-gradient(180deg, #4ade80, #22c55e); }
+  .mini-btn.blue { background: linear-gradient(180deg, #60a5fa, #3b82f6); }
+  .mini-btn.amber { background: linear-gradient(180deg, #fbbf24, #d97706); }
+  .mini-btn.red { background: linear-gradient(180deg, #f87171, #dc2626); }
+
+  .name-input {
+    width: 100%; padding: 10px 12px; border-radius: 12px; border: 2px solid #cbd5e1;
+    font-family: inherit; font-size: 15px; font-weight: 700; color: #111827;
+    outline: none; user-select: text; -webkit-user-select: text;
+  }
+  .name-input:focus { border-color: #ff477e; }
+  .chip-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .chip {
+    border: 2px solid #e2e8f0; background: #fff; border-radius: 10px; padding: 5px 9px;
+    font-family: inherit; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .chip.active { border-color: #ff477e; background: #fff1f2; color: #be185d; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="canvas"></canvas>
+
+  <div class="hud">
+    <div class="hud-group">
+      <div class="pill" id="clock-pill">☀️ 09:00</div>
+      <div class="pill" id="weather-pill">☀️ 맑음</div>
+      <div class="pill" id="loc-pill">🌳 동네</div>
+      <div class="pill" id="hp-pill">❤️ 100</div>
+      <div class="pill" id="money-pill">💰 <span id="money-count">150</span></div>
+      <div class="pill" id="flower-pill">💐 <span id="flower-count">0</span></div>
+      <div class="pill alert" id="pickup-pill" style="display:none;">🎒 하교!</div>
+      <div class="pill danger" id="heat-pill" style="display:none;">🥵 열사병!</div>
+    </div>
+    <div class="hud-group">
+      <button class="btn-pill blue" id="rename-btn">✏️ 이름·얼굴</button>
+      <button class="btn-pill" id="fam-btn">👶 가족(<span id="fam-count">1</span>)</button>
+      <button class="btn-pill dark" id="exit-btn" style="display:none;">🚪 밖으로</button>
+    </div>
+  </div>
+
+  <div id="toast">건물 문 앞 발판으로 걸어가면 안에 들어갈 수 있어!</div>
+
+  <div class="controls">
+    <div class="dpad">
+      <div class="pad-empty"></div>
+      <button class="pad-btn" id="btn-up" aria-label="위">▲</button>
+      <div class="pad-empty"></div>
+      <button class="pad-btn" id="btn-left" aria-label="왼쪽">◀</button>
+      <button class="pad-btn" id="btn-down" aria-label="아래">▼</button>
+      <button class="pad-btn" id="btn-right" aria-label="오른쪽">▶</button>
+    </div>
+    <button class="action-btn" id="btn-act">💬 확인</button>
+  </div>
+</div>
+
+<!-- Family Care / Status Modal -->
+<div class="modal-backdrop" id="fam-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 class="modal-title">👨‍👩‍👧‍👦 우리 가족 상태</h3>
+      <button class="close-btn" id="close-fam">✕</button>
+    </div>
+    <div class="card-list" id="fam-list"></div>
+  </div>
+</div>
+
+<!-- Action / Building / NPC Modal -->
+<div class="modal-backdrop" id="act-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 class="modal-title" id="act-title">안내</h3>
+      <button class="close-btn" id="close-act">✕</button>
+    </div>
+    <div id="act-body" class="card-list"></div>
+  </div>
+</div>
+
+<!-- Name & Face Editor Modal -->
+<div class="modal-backdrop" id="name-modal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 class="modal-title" id="name-modal-title">✏️ 이름·얼굴 바꾸기</h3>
+      <button class="close-btn" id="close-name">✕</button>
+    </div>
+    <div id="name-modal-body" class="card-list"></div>
+  </div>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const wrap = document.getElementById('wrap');
+
+const STORAGE_KEY = 'yuna_big_family_v4';
+const WORLD_W = 1900;
+const WORLD_H = 1280;
+
+const WEATHERS = [
+  { id: 'sunny', name: '맑음', emoji: '☀️', heat: 0.4 },
+  { id: 'hot',   name: '폭염', emoji: '🔥', heat: 1.8 },
+  { id: 'cool',  name: '선선', emoji: '🌤️', heat: 0.0 },
+  { id: 'rain',  name: '비',   emoji: '🌧️', heat: -0.5 }
+];
+
+let state = {
+  momName: '윤아',
+  momAge: 27,
+  momHealth: 100,
+  momSickDays: 0,
+  momHeat: 0, // 0~100, >=70 heatstroke
+  momEnergy: 100,
+  momMood: 100,
+  momClean: 100,
+  momFace: 'round', // 'round' | 'oval' | 'chubby'
+  momExpr: 'smile', // 'smile' | 'wink' | 'cool'
+  momHair: '#1e293b',
+  momShirt: '#ff477e',
+  momAlive: true,
+  money: 150,
+  gameMinutes: 9 * 60,
+  day: 1,
+  weatherIdx: 0,
+  weatherTimer: 0,
+  laundryHung: false,
+  laundryDry: false,
+  hospStep: 0, // 0: none, 1: registered, 2: diagnosed
+  hospDiagnosis: '',
+  approvedBachelors: {},
+  rejectedBachelors: {},
+  bachelorGifts: {},
+  pregnant: false,
+  pregnantDays: 0,
+  pregnantFather: '',
+  flowers: { rose: 0, tulip: 0, sunflower: 0, lily: 0 },
+  husband: null,
+  husbands: [],
+  kids: [],
+  memorials: [],
+  pickupAlerted: false,
+  scene: 'town',
+  playerX: 480,
+  playerY: 560,
+  savedTownX: 480,
+  savedTownY: 560
+};
+
+function syncHusbands() {
+  if (!Array.isArray(state.husbands)) state.husbands = [];
+  if (state.husband && state.husbands.length === 0) state.husbands = [state.husband];
+  state.husband = state.husbands[0] || null;
+}
+function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) Object.assign(state, JSON.parse(raw));
+  } catch (e) {}
+  syncHusbands();
+}
+function saveState() {
+  syncHusbands();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+}
+loadState();
+
+const BUILDINGS = [
+  { id: 'home',         name: '우리 집',   emoji: '🏠', x: 160,  y: 190, w: 200, h: 130, roof: '#fb7185', wall: '#fff1f2', side: '#fecdd3', doorX: 260,  doorY: 335 },
+  { id: 'wedding',      name: '결혼식장', emoji: '💒', x: 520,  y: 190, w: 200, h: 130, roof: '#c084fc', wall: '#faf5ff', side: '#e9d5ff', doorX: 620,  doorY: 335 },
+  { id: 'cafe',         name: '달콤 카페', emoji: '☕', x: 900,  y: 190, w: 200, h: 130, roof: '#d97706', wall: '#fffbeb', side: '#fde68a', doorX: 1000, doorY: 335 },
+  { id: 'flowershop',   name: '향기 꽃집', emoji: '🌸', x: 1300, y: 190, w: 200, h: 130, roof: '#ec4899', wall: '#fdf2f8', side: '#fbcfe8', doorX: 1400, doorY: 335 },
+  { id: 'kindergarten', name: '유치원',   emoji: '🧸', x: 140,  y: 860, w: 200, h: 130, roof: '#facc15', wall: '#fefce8', side: '#fef08a', doorX: 240,  doorY: 1005 },
+  { id: 'school',       name: '학교',     emoji: '🏫', x: 460,  y: 860, w: 220, h: 130, roof: '#ef4444', wall: '#fef2f2', side: '#fecaca', doorX: 570,  doorY: 1005 },
+  { id: 'hospital',     name: '병원',     emoji: '🏥', x: 800,  y: 860, w: 200, h: 130, roof: '#38bdf8', wall: '#f0f9ff', side: '#bae6fd', doorX: 900,  doorY: 1005 },
+  { id: 'company',      name: '회사',     emoji: '🏢', x: 1120, y: 860, w: 200, h: 130, roof: '#64748b', wall: '#f1f5f9', side: '#cbd5e1', doorX: 1220, doorY: 1005 },
+  { id: 'funeral',      name: '장례식장', emoji: '🕊️', x: 1440, y: 860, w: 200, h: 130, roof: '#475569', wall: '#f8fafc', side: '#e2e8f0', doorX: 1540, doorY: 1005 }
+];
+
+const TREES = [
+  { x: 90, y: 450 }, { x: 430, y: 460 }, { x: 820, y: 450 }, { x: 1210, y: 460 }, { x: 1640, y: 440 },
+  { x: 110, y: 740 }, { x: 420, y: 740 }, { x: 1380, y: 740 }, { x: 1740, y: 740 },
+  { x: 1730, y: 260 }, { x: 1750, y: 980 }
+];
+const STREETLAMPS = [
+  { x: 380, y: 410 }, { x: 760, y: 410 }, { x: 1150, y: 410 }, { x: 1550, y: 410 },
+  { x: 380, y: 790 }, { x: 760, y: 790 }, { x: 1150, y: 790 }, { x: 1550, y: 790 }
+];
+
+const BACHELORS = [
+  { id: 'b1', name: '준호', age: 28, job: '제빵사', salary: 18, hair: '#1e293b', shirt: '#38bdf8', face: 'oval', expr: 'smile', x: 480, y: 520, vx: 0.7, vy: 0.4, quote: '맛있는 빵 구워 줄게요!', alwaysReject: false },
+  { id: 'b2', name: '민수', age: 29, job: '소방관', salary: 22, hair: '#451a03', shirt: '#ef4444', face: 'round', expr: 'cool', x: 790, y: 620, vx: -0.6, vy: 0.5, quote: '지금은 소방서 일이 너무 바빠요!', alwaysReject: true, rejectLine: '미안해요! 저는 소방서 일 때문에 결혼할 생각이 없어요 🚒' },
+  { id: 'b3', name: '지훈', age: 27, job: '수의사', salary: 24, hair: '#334155', shirt: '#10b981', face: 'oval', expr: 'wink', x: 1120, y: 540, vx: 0.5, vy: -0.6, quote: '아이들도 동물도 좋아해요!', alwaysReject: false },
+  { id: 'b4', name: '태오', age: 26, job: '음악가', salary: 20, hair: '#7c2d12', shirt: '#a855f7', face: 'chubby', expr: 'smile', x: 1400, y: 630, vx: -0.7, vy: -0.4, quote: '음악 여행을 떠나야 해서요...', alwaysReject: true, rejectLine: '죄송해요, 저는 혼자 음악 여행을 다닐 거예요 🎵' }
+];
+
+const TOWN_NPCS = [
+  { id: 'friend', name: '단짝 수아', age: 27, kind: 'friend', hair: '#9a3412', shirt: '#f472b6', face: 'round', expr: 'wink', x: 640, y: 670, vx: 0.4, vy: -0.3 },
+  { id: 'grumpy', name: '까칠 아저씨', age: 52, kind: 'rival', hair: '#64748b', shirt: '#475569', face: 'chubby', expr: 'angry', x: 1260, y: 660, vx: -0.45, vy: 0.35 }
+];
+
+const INDOORS = {
+  home: {
+    name: '🏠 우리 집 실내', wallColor: '#fde68a', floorColor: '#fef9c3', w: 780, h: 540, exitX: 390, exitY: 495,
+    spots: [
+      { id: 'bed',     name: '🛌 침대 (자기)',       x: 140, y: 175, w: 120, h: 80, color: '#f472b6', action: 'sleep' },
+      { id: 'bath',    name: '🛁 욕실 (목욕하기)',    x: 310, y: 175, w: 120, h: 80, color: '#38bdf8', action: 'bath' },
+      { id: 'laundry', name: '🧺 빨래 건조대 (널기)', x: 480, y: 175, w: 130, h: 80, color: '#a78bfa', action: 'laundry' },
+      { id: 'desk',    name: '📚 책상 (숙제·놀기)',   x: 650, y: 185, w: 115, h: 80, color: '#4ade80', action: 'homework' }
+    ],
+    npcs: []
+  },
+  wedding: {
+    name: '💒 결혼식장', wallColor: '#f3e8ff', floorColor: '#fae8ff', w: 740, h: 520, exitX: 370, exitY: 475,
+    spots: [{ id: 'altar', name: '💍 웨딩 아치', x: 370, y: 165, w: 170, h: 80, color: '#e879f9', action: 'wedding' }],
+    npcs: [{ name: '웨딩 플래너', age: 31, hair: '#4c1d95', shirt: '#c084fc', face: 'oval', expr: 'smile', x: 240, y: 180, line: '멋진 결혼식을 도와드릴게요!' }]
+  },
+  cafe: {
+    name: '☕ 달콤 카페', wallColor: '#fef3c7', floorColor: '#fde68a', w: 760, h: 520, exitX: 380, exitY: 475,
+    spots: [
+      { id: 'counter', name: '☕ 주문 카운터 (음료·데이트)', x: 240, y: 170, w: 180, h: 75, color: '#d97706', action: 'cafe' },
+      { id: 'table',   name: '🍰 창가 자리',                x: 550, y: 240, w: 120, h: 80, color: '#f59e0b', action: 'cafe' }
+    ],
+    npcs: [{ name: '바리스타 민지', age: 24, hair: '#78350f', shirt: '#b45309', face: 'round', expr: 'wink', x: 240, y: 115, line: '시원한 음료로 더위 식히고 가세요!' }]
+  },
+  flowershop: {
+    name: '🌸 향기 꽃집', wallColor: '#fce7f3', floorColor: '#fff1f2', w: 740, h: 520, exitX: 370, exitY: 475,
+    spots: [{ id: 'flowerstand', name: '💐 꽃 진열대 (꽃 사기)', x: 370, y: 180, w: 190, h: 85, color: '#ec4899', action: 'flowershop' }],
+    npcs: [{ name: '플로리스트 하연', age: 26, hair: '#831843', shirt: '#f472b6', face: 'oval', expr: 'smile', x: 230, y: 180, line: '선물할 예쁜 꽃이나 추모 꽃을 골라 보세요!' }]
+  },
+  kindergarten: {
+    name: '🧸 유치원', wallColor: '#fef08a', floorColor: '#fef9c3', w: 760, h: 520, exitX: 380, exitY: 475,
+    spots: [{ id: 'kdesk', name: '🎨 김선생님과 등·하원', x: 380, y: 180, w: 180, h: 85, color: '#eab308', action: 'kindergarten' }],
+    npcs: [{ name: '김선생님', age: 29, hair: '#713f12', shirt: '#facc15', face: 'round', expr: 'smile', x: 380, y: 120, line: '아이들 맡기고 어른들끼리 놀다 오세요!' }]
+  },
+  school: {
+    name: '🏫 학교 교실', wallColor: '#ffe4e6', floorColor: '#fef2f2', w: 780, h: 520, exitX: 390, exitY: 475,
+    spots: [{ id: 'sdesk', name: '👩‍🏫 이선생님 교탁 (등·하원)', x: 390, y: 175, w: 190, h: 85, color: '#ef4444', action: 'school' }],
+    npcs: [{ name: '이선생님', age: 34, hair: '#1e293b', shirt: '#ef4444', face: 'oval', expr: 'smile', x: 390, y: 115, line: '수업 시작! 15시에 데리러 오시면 됩니다!' }]
+  },
+  hospital: {
+    name: '🏥 진짜 종합병원', wallColor: '#e0f2fe', floorColor: '#f8fafc', w: 780, h: 520, exitX: 390, exitY: 475,
+    spots: [
+      { id: 'reg',   name: '1️⃣ 접수처 (번호표)',   x: 150, y: 185, w: 130, h: 80, color: '#60a5fa', action: 'hosp_reg' },
+      { id: 'doc',   name: '2️⃣ 진료실 (의사 진찰)', x: 340, y: 185, w: 140, h: 80, color: '#38bdf8', action: 'hosp_doc' },
+      { id: 'pharm', name: '3️⃣ 주사·약국 (치료)',  x: 530, y: 185, w: 130, h: 80, color: '#22c55e', action: 'hosp_treat' },
+      { id: 'birth', name: '🍼 분만·입양실',        x: 685, y: 295, w: 120, h: 80, color: '#f472b6', action: 'baby' }
+    ],
+    npcs: [
+      { name: '간호사 수진', age: 27, hair: '#1e293b', shirt: '#93c5fd', face: 'round', expr: 'smile', x: 150, y: 125, line: '접수 먼저 하시고 진료실로 가세요!' },
+      { name: '의사 박선생', age: 38, hair: '#0f172a', shirt: '#ffffff', face: 'oval', expr: 'cool', x: 340, y: 125, line: '어디가 불편하신지 꼼꼼히 진찰해 드릴게요.' }
+    ]
+  },
+  company: {
+    name: '🏢 회사', wallColor: '#e2e8f0', floorColor: '#f8fafc', w: 740, h: 520, exitX: 370, exitY: 475,
+    spots: [{ id: 'work', name: '💻 내 책상 (일하기 +35원)', x: 370, y: 190, w: 180, h: 85, color: '#3b82f6', action: 'work' }],
+    npcs: [{ name: '팀장님', age: 41, hair: '#334155', shirt: '#64748b', face: 'chubby', expr: 'cool', x: 220, y: 185, line: '오늘도 열심히 일해 봅시다!' }]
+  },
+  funeral: {
+    name: '🕊️ 장례식장', wallColor: '#e2e8f0', floorColor: '#f1f5f9', w: 740, h: 520, exitX: 370, exitY: 475,
+    spots: [{ id: 'memorial', name: '💐 추모 제단 (꽃 놓기·부활)', x: 370, y: 175, w: 200, h: 85, color: '#64748b', action: 'funeral' }],
+    npcs: []
+  }
+};
+
+const CHILD_PALETTES = [
+  { hair: '#1e293b', shirt: '#fb7185' },
+  { hair: '#451a03', shirt: '#60a5fa' },
+  { hair: '#7c2d12', shirt: '#34d399' },
+  { hair: '#312e81', shirt: '#fbbf24' }
+];
+const DEFAULT_KID_NAMES = ['하늘', '바다', '별이', '솔이', '단비', '루나', '민트', '보라'];
+
+function stageInfo(age) {
+  if (age <= 3) return { label: '아기', scale: 0.65 };
+  if (age <= 6) return { label: '어린이', scale: 0.77 };
+  if (age <= 12) return { label: '초등학생', scale: 0.87 };
+  if (age <= 15) return { label: '중학생', scale: 0.94 };
+  if (age <= 18) return { label: '고등학생', scale: 1.0 };
+  return { label: '어른', scale: 1.05 };
+}
+
+function formatClock(mins) {
+  const h = Math.floor(mins / 60) % 24;
+  const m = Math.floor(mins % 60);
+  const hh = String(h).padStart(2, '0');
+  const mm = String(Math.floor(m / 5) * 5).padStart(2, '0');
+  let icon = '☀️';
+  if (h < 6 || h >= 20) icon = '🌙';
+  else if (h >= 17) icon = '🌆';
+  else if (h < 8) icon = '🌅';
+  return `${icon} ${hh}:${mm}`;
+}
+
+function totalFlowers() {
+  const f = state.flowers || {};
+  return (f.rose || 0) + (f.tulip || 0) + (f.sunflower || 0) + (f.lily || 0);
+}
+
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+function updateHUD() {
+  const locNames = {
+    town: '🌳 동네', home: '🏠 우리 집', wedding: '💒 결혼식장', cafe: '☕ 카페',
+    flowershop: '🌸 꽃집', kindergarten: '🧸 유치원', school: '🏫 학교',
+    hospital: '🏥 병원', company: '🏢 회사', funeral: '🕊️ 장례식장'
+  };
+  const w = WEATHERS[state.weatherIdx % WEATHERS.length];
+  document.getElementById('clock-pill').textContent = `${state.day}일 ${formatClock(state.gameMinutes)}`;
+  document.getElementById('weather-pill').textContent = `${w.emoji} ${w.name}`;
+  document.getElementById('loc-pill').textContent = locNames[state.scene] || '🌳 동네';
+  document.getElementById('hp-pill').textContent = `❤️ ${Math.round(state.momHealth)}`;
+  document.getElementById('money-count').textContent = state.money;
+  document.getElementById('flower-count').textContent = totalFlowers();
+  const total = (state.momAlive ? 1 : 0) + state.husbands.length + state.kids.length;
+  document.getElementById('fam-count').textContent = total;
+  document.getElementById('exit-btn').style.display = state.scene === 'town' ? 'none' : 'inline-block';
+
+  const anyAtSchool = state.kids.some(k => k.atSchool);
+  const h = Math.floor(state.gameMinutes / 60) % 24;
+  document.getElementById('pickup-pill').style.display = (anyAtSchool && h >= 15) ? 'inline-block' : 'none';
+  document.getElementById('heat-pill').style.display = state.momHeat >= 70 ? 'inline-block' : 'none';
+}
+
+// --- Input ---
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.key] = true; if (e.key === ' ') handleContextAction(); });
+window.addEventListener('keyup', e => { keys[e.key] = false; });
+
+const padState = { up: false, down: false, left: false, right: false };
+function bindPad(id, dir) {
+  const el = document.getElementById(id);
+  const start = e => { e.preventDefault(); padState[dir] = true; el.classList.add('active'); };
+  const end = e => { e.preventDefault(); padState[dir] = false; el.classList.remove('active'); };
+  el.addEventListener('pointerdown', start);
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointerleave', end);
+  el.addEventListener('pointercancel', end);
+}
+bindPad('btn-up', 'up'); bindPad('btn-down', 'down');
+bindPad('btn-left', 'left'); bindPad('btn-right', 'right');
+
+document.getElementById('btn-act').addEventListener('click', handleContextAction);
+document.getElementById('exit-btn').addEventListener('click', exitToTown);
+document.getElementById('fam-btn').addEventListener('click', openFamilyModal);
+document.getElementById('rename-btn').addEventListener('click', openCustomizeModal);
+document.getElementById('close-fam').addEventListener('click', () => closeModal('fam-modal'));
+document.getElementById('close-act').addEventListener('click', () => closeModal('act-modal'));
+document.getElementById('close-name').addEventListener('click', () => closeModal('name-modal'));
+
+function openModal(id) {
+  padState.up = padState.down = padState.left = padState.right = false;
+  document.querySelectorAll('.dpad-btn.active').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('open');
+}
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+window.addEventListener('pointerup', () => {
+  padState.up = padState.down = padState.left = padState.right = false;
+  document.querySelectorAll('.dpad-btn.active').forEach(b => b.classList.remove('active'));
+});
+window.addEventListener('touchend', () => {
+  padState.up = padState.down = padState.left = padState.right = false;
+  document.querySelectorAll('.dpad-btn.active').forEach(b => b.classList.remove('active'));
+});
+
+function enterBuilding(id) {
+  state.savedTownX = state.playerX;
+  state.savedTownY = state.playerY + 28;
+  state.scene = id;
+  const ind = INDOORS[id];
+  state.playerX = ind.exitX;
+  state.playerY = ind.exitY - 55;
+  updateHUD();
+  showToast(`${ind.name}에 들어왔어!`);
+}
+
+function exitToTown() {
+  if (state.scene === 'town') return;
+  state.scene = 'town';
+  state.playerX = state.savedTownX;
+  state.playerY = state.savedTownY;
+  updateHUD();
+  const atSchoolCount = state.kids.filter(k => k.atSchool).length;
+  showToast(atSchoolCount > 0 ? `아이 ${atSchoolCount}명은 공부 중! 우리끼리 놀자~` : '동네로 나왔어!');
+}
+
+// --- Name & Face Customizer ---
+function openCustomizeModal() {
+  const body = document.getElementById('name-modal-body');
+  document.getElementById('name-modal-title').textContent = '✏️ 이름 · 얼굴 · 옷 바꾸기';
+  body.innerHTML = '';
+
+  // Mom face & expression
+  const faceBox = document.createElement('div');
+  faceBox.className = 'item-row';
+  faceBox.style.flexDirection = 'column';
+  faceBox.style.alignItems = 'stretch';
+  faceBox.innerHTML = `<div class="item-name">😊 엄마(${state.momName}) 얼굴·표정·옷</div>`;
+
+  const makeChips = (title, list, cur, cb) => {
+    const lbl = document.createElement('div');
+    lbl.style.cssText = 'font-size:12px;color:#4b5563;margin-top:6px;font-weight:700;';
+    lbl.textContent = title;
+    const row = document.createElement('div');
+    row.className = 'chip-row';
+    list.forEach(it => {
+      const b = document.createElement('button');
+      b.className = 'chip' + (cur === it.v ? ' active' : '');
+      b.textContent = it.l;
+      b.onclick = () => { cb(it.v); saveState(); openCustomizeModal(); };
+      row.appendChild(b);
+    });
+    faceBox.appendChild(lbl);
+    faceBox.appendChild(row);
+  };
+
+  makeChips('얼굴 모양', [{v:'round',l:'둥근형'},{v:'oval',l:'갸름형'},{v:'chubby',l:'통통형'}], state.momFace, v => state.momFace = v);
+  makeChips('표정', [{v:'smile',l:'😊 웃음'},{v:'wink',l:'😉 윙크'},{v:'cool',l:'😎 도도'},{v:'angry',l:'😤 뾰루퉁'}], state.momExpr, v => state.momExpr = v);
+  makeChips('옷 색깔', [{v:'#ff477e',l:'💖 핑크'},{v:'#60a5fa',l:'💙 하늘'},{v:'#a855f7',l:'💜 보라'},{v:'#22c55e',l:'💚 민트'}], state.momShirt, v => state.momShirt = v);
+  body.appendChild(faceBox);
+
+  const addNameRow = (label, cur, onSave) => {
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.style.flexDirection = 'column';
+    row.style.alignItems = 'stretch';
+    const top = document.createElement('div');
+    top.style.cssText = 'font-size:13px;font-weight:800;color:#4b5563;margin-bottom:4px;';
+    top.textContent = label;
+    const flex = document.createElement('div');
+    flex.style.cssText = 'display:flex;gap:8px;';
+    const inp = document.createElement('input');
+    inp.className = 'name-input'; inp.value = cur; inp.maxLength = 12;
+    const btn = document.createElement('button');
+    btn.className = 'mini-btn blue'; btn.textContent = '저장';
+    btn.onclick = () => {
+      const v = inp.value.trim(); if (!v) return;
+      onSave(v); saveState(); showToast(`이름이 '${v}'(으)로 바뀌었어!`);
+    };
+    flex.appendChild(inp); flex.appendChild(btn);
+    row.appendChild(top); row.appendChild(flex);
+    body.appendChild(row);
+  };
+
+  addNameRow('👩 엄마(나) 이름', state.momName, v => state.momName = v);
+  if (state.husband) addNameRow(`👨 남편 (${state.husband.job}) 이름`, state.husband.name, v => state.husband.name = v);
+  state.kids.forEach((k, i) => addNameRow(`👶 아이 ${i+1} (${k.age}살) 이름`, k.name, v => k.name = v));
+
+  openModal('name-modal');
+}
+
+function promptNewBabyName(defaultName, onConfirm) {
+  const body = document.getElementById('name-modal-body');
+  document.getElementById('name-modal-title').textContent = '👶 새 가족 이름 정하기';
+  body.innerHTML = '';
+  const inp = document.createElement('input');
+  inp.className = 'name-input'; inp.value = defaultName; inp.maxLength = 12;
+  const btn = document.createElement('button');
+  btn.className = 'mini-btn'; btn.style.width = '100%';
+  btn.textContent = '💖 이 이름으로 결정!';
+  btn.onclick = () => { const v = inp.value.trim() || defaultName; closeModal('name-modal'); onConfirm(v); };
+  body.appendChild(inp); body.appendChild(btn);
+  openModal('name-modal');
+}
+
+function getNearestInteraction() {
+  if (state.scene === 'town') {
+    for (const b of BACHELORS) if (Math.hypot(b.x - state.playerX, b.y - state.playerY) < 75) return { type: 'bachelor', data: b };
+    for (const n of TOWN_NPCS) if (Math.hypot(n.x - state.playerX, n.y - state.playerY) < 75) return { type: 'npc', data: n };
+    return null;
+  } else {
+    const ind = INDOORS[state.scene];
+    for (const s of ind.spots) if (Math.hypot(s.x - state.playerX, s.y - state.playerY) < 92) return { type: 'spot', data: s };
+    for (const n of ind.npcs) if (Math.hypot(n.x - state.playerX, n.y - state.playerY) < 82) return { type: 'indoor_npc', data: n };
+    return null;
+  }
+}
+
+function handleContextAction() {
+  const near = getNearestInteraction();
+  if (!near) {
+    showToast(state.scene === 'town' ? '사람 근처나 건물 문 앞 발판으로 가 봐!' : '방 안의 시설이나 선생님 근처에서 눌러 봐!');
+    return;
+  }
+  if (near.type === 'bachelor') openBachelorModal(near.data);
+  else if (near.type === 'npc') openTownNpcModal(near.data);
+  else if (near.type === 'indoor_npc') showToast(`${near.data.name}: "${near.data.line}"`);
+  else if (near.type === 'spot') runIndoorSpot(near.data);
+}
+
+function openBachelorModal(b) {
+  if (!state.momAlive) return showToast('🕊️ 장례식장에서 먼저 부활해야 해요!');
+  state.approvedBachelors = state.approvedBachelors || {};
+  state.rejectedBachelors = state.rejectedBachelors || {};
+  state.bachelorGifts = state.bachelorGifts || {};
+  const approved = !!state.approvedBachelors[b.id];
+  const rejected = !!state.rejectedBachelors[b.id];
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = `👨 ${b.name} (${b.age}살 · ${b.job})`;
+  const alreadyMarried = state.husbands.some(h => h.name === b.name);
+  const emoji = alreadyMarried ? '💑' : approved ? '💐' : rejected ? '💔' : '💬';
+  const line = alreadyMarried ? '여보, 오늘도 사랑해요! 💕' : approved ? '우리 결혼해요! 기다리고 있었어요 💕' : rejected ? '죄송해요, 저는 혼자 사는 게 좋아요!' : b.quote;
+  const statusText = alreadyMarried ? '💍 이미 결혼한 남편이에요!' : approved ? '✅ 결혼 허락 받음!' : rejected ? '❌ 거절당했어요... 다른 남자를 찾아보세요!' : '🔒 꽃을 선물해 허락을 받아야 해요!';
+  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">${emoji}</span><div><div class="item-name">"${line}"</div><div class="item-sub">결혼하면 월급 💰+${b.salary}원 · ${statusText}</div></div></div></div>`;
+
+  if (!alreadyMarried && !rejected) {
+    if (!approved) {
+      const giftBtn = document.createElement('button');
+      giftBtn.className = 'mini-btn'; giftBtn.style.width = '100%';
+      giftBtn.textContent = `🌸 꽃 선물하고 결혼 허락받기 (보유 ${totalFlowers()}개)`;
+      giftBtn.onclick = () => {
+        if (!consumeOneFlower()) return showToast('🌸 향기 꽃집에서 먼저 꽃을 사 오세요!');
+        state.bachelorGifts[b.id] = (state.bachelorGifts[b.id] || 0) + 1;
+        if (b.alwaysReject) {
+          state.rejectedBachelors[b.id] = true;
+          saveState(); updateHUD(); openBachelorModal(b);
+          showToast(`💔 ${b.name}: "${b.rejectLine}"`);
+        } else if (b.id === 'b3' && state.bachelorGifts[b.id] < 2) {
+          saveState(); updateHUD(); openBachelorModal(b);
+          showToast(`😳 ${b.name}: "고민 중이에요... 꽃 한 송이만 더 줄래요?"`);
+        } else {
+          state.approvedBachelors[b.id] = true;
+          saveState(); updateHUD(); openBachelorModal(b);
+          showToast(`💐 ${b.name}님이 꽃을 받고 결혼을 허락했어요!`);
+        }
+      };
+      body.appendChild(giftBtn);
+    } else {
+      const btn = document.createElement('button');
+      btn.className = 'mini-btn'; btn.style.width = '100%';
+      const isCheating = state.husbands.length > 0;
+      btn.textContent = isCheating ? `💍 ${b.name}님과 또 결혼하기! (바람 🤫)` : `💍 ${b.name}님과 결혼하기!`;
+      btn.onclick = () => {
+        const newH = { name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '여보 사랑해!', speechTimer: 160 };
+        state.husbands.push(newH);
+        closeModal('act-modal'); saveState(); updateHUD();
+        if (isCheating && Math.random() < 0.35) {
+          const angry = state.husbands[0];
+          state.husbands.shift();
+          saveState(); updateHUD();
+          showToast(`😱 ${b.name}님과 결혼했는데, 전 남편 ${angry.name}님이 눈치채고 이혼하자며 나갔어요!`);
+        } else {
+          showToast(isCheating ? `🤫 ${b.name}(${b.job})과 또 결혼 성공! (남편 ${state.husbands.length}명!)` : `💒 ${b.name}(${b.job})과 결혼 성공!`);
+        }
+      };
+      body.appendChild(btn);
+    }
+  }
+  openModal('act-modal');
+}
+
+function openIncomingProposalModal(b) {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = `💐 ${b.name}님의 깜짝 청혼!`;
+  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">💍</span><div><div class="item-name">${b.name} (${b.age}살 · ${b.job})</div><div class="item-sub">"저랑 결혼해 주세요! 월급 💰+${b.salary}원 벌어올게요 💕"</div></div></div></div>`;
+
+  const acceptBtn = document.createElement('button');
+  acceptBtn.className = 'mini-btn'; acceptBtn.style.width = '100%';
+  acceptBtn.textContent = `💍 좋아요! ${b.name}님과 결혼할래요!`;
+  acceptBtn.onclick = () => {
+    state.husbands.push({ name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '고마워요 여보! 💕', speechTimer: 180 });
+    closeModal('act-modal'); saveState(); updateHUD();
+    showToast(`💒 ${b.name}님의 청혼을 받아들여 결혼했어요! (남편 ${state.husbands.length}명)`);
+  };
+
+  const declineBtn = document.createElement('button');
+  declineBtn.className = 'mini-btn red'; declineBtn.style.width = '100%';
+  declineBtn.textContent = '💔 미안해요, 거절할래요';
+  declineBtn.onclick = () => {
+    closeModal('act-modal');
+    showToast(`💔 ${b.name}님의 청혼을 정중히 거절했어요.`);
+  };
+
+  body.appendChild(acceptBtn);
+  body.appendChild(declineBtn);
+  openModal('act-modal');
+}
+
+function openTownNpcModal(n) {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = n.kind === 'friend' ? `💖 ${n.name}` : `😠 ${n.name}`;
+  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">${n.kind === 'friend' ? '😊' : '😤'}</span><div><div class="item-name">${n.kind === 'friend' ? '오늘 날씨 어때? 수다 떨자!' : '흥! 길 막지 말고 비켜!'}</div></div></div></div>`;
+
+  if (n.kind === 'friend') {
+    const b1 = document.createElement('button');
+    b1.className = 'mini-btn green'; b1.style.width = '100%';
+    b1.textContent = '☕ 수다 떨기 (기분 +20)';
+    b1.onclick = () => { state.momMood = Math.min(100, state.momMood + 20); closeModal('act-modal'); saveState(); showToast('수아랑 수다 떨어서 기분이 좋아졌어!'); };
+    body.appendChild(b1);
+  }
+  const bFight = document.createElement('button');
+  bFight.className = 'mini-btn red'; bFight.style.width = '100%';
+  bFight.textContent = '💢 한판 싸우기!';
+  bFight.onclick = () => {
+    state.momMood = Math.max(0, state.momMood - 25);
+    state.momExpr = 'angry';
+    closeModal('act-modal'); saveState();
+    showToast(`😤 ${n.name}와(과) 크게 싸웠어! 기분 -25`);
+  };
+  body.appendChild(bFight);
+  openModal('act-modal');
+}
+
+function consumeOneFlower() {
+  for (const key of ['rose', 'tulip', 'sunflower', 'lily']) {
+    if (state.flowers[key] > 0) { state.flowers[key]--; return true; }
+  }
+  return false;
+}
+
+function runIndoorSpot(spot) {
+  const act = spot.action;
+  if (!state.momAlive && act !== 'funeral') {
+    return showToast('🕊️ 엄마가 하늘나라에 있어요! 장례식장 추모단에서 부활해 주세요!');
+  }
+  if (act === 'sleep') {
+    const curH = Math.floor(state.gameMinutes / 60) % 24;
+    if (curH >= 6 && curH < 19) {
+      return showToast('☀️ 낮에는 잘 수 없어요! (저녁 7시 이후 밤에만 잘 수 있어요)');
+    }
+    state.momEnergy = 100; state.momMood = Math.min(100, state.momMood + 20); state.momHeat = 0;
+    state.day += 1; state.gameMinutes = 7 * 60 + 30; state.pickupAlerted = false;
+    state.momAge += 1;
+    if (state.pregnant) { state.pregnantDays = (state.pregnantDays || 0) + 1; }
+    if (state.momAlive && (state.momHealth < 100 || state.momHeat >= 70)) {
+      state.momSickDays = (state.momSickDays || 0) + 1;
+      state.momHealth = Math.max(0, state.momHealth - 34);
+      if (state.momSickDays >= 3) {
+        state.momAlive = false; state.momHealth = 0;
+        state.memorials.push({ name: state.momName, age: state.momAge, flowers: 0 });
+        showToast(`😢 ${state.momName}님이 3일 동안 아파서 하늘나라로 떠났어요...`);
+        saveState(); updateHUD(); return;
+      }
+    }
+    state.husbands.forEach(h => { h.age += 1; h.heat = 0; state.money += h.salary; });
+    state.kids.forEach(k => { k.age += 1; k.mood = Math.min(100, k.mood + 20); });
+    saveState(); updateHUD();
+    showToast(`🌅 ${state.day}일차 아침! 모두 1살씩 컸어요!`);
+  } else if (act === 'bath') {
+    state.momClean = 100; state.momHeat = 0; state.momEnergy = Math.min(100, state.momEnergy + 20); state.momMood = Math.min(100, state.momMood + 15);
+    saveState(); updateHUD();
+    showToast('🛁 시원하게 목욕 완료! 더위도 싹 가시고 뽀송뽀송해졌어!');
+  } else if (act === 'laundry') {
+    const w = WEATHERS[state.weatherIdx % WEATHERS.length];
+    if (!state.laundryHung) {
+      state.laundryHung = true;
+      state.laundryDry = (w.id === 'sunny' || w.id === 'hot');
+      saveState();
+      showToast(w.id === 'rain' ? '🧺 빨래를 널었는데 비가 와서 촉촉해!' : '🧺 햇볕에 빨래를 뽀송하게 널었어요!');
+    } else {
+      state.laundryHung = false;
+      state.momMood = Math.min(100, state.momMood + (w.id === 'rain' ? 5 : 20));
+      saveState();
+      showToast('👕 빨래 걷기 완료! 기분이 상쾌해!');
+    }
+  } else if (act === 'homework') {
+    state.momMood = Math.min(100, state.momMood + 15);
+    state.kids.forEach(k => { if (!k.atSchool) k.mood = Math.min(100, k.mood + 25); });
+    saveState();
+    showToast('📚 아이들 숙제도 돕고 함께 놀았어요!');
+  } else if (act === 'work') {
+    if (state.momEnergy < 15) return showToast('😴 너무 피곤해요! 집에서 자거나 목욕해요!');
+    state.momEnergy -= 15; state.money += 35;
+    saveState(); updateHUD();
+    showToast('💻 회사에서 일해서 💰+35원 벌었어요!');
+  } else if (act === 'cafe') {
+    openCafeModal();
+  } else if (act === 'flowershop') {
+    openFlowerShopModal();
+  } else if (act === 'kindergarten') {
+    openSchoolModal('kindergarten', '🧸 유치원 (김선생님)', k => k.age <= 6);
+  } else if (act === 'school') {
+    openSchoolModal('school', '🏫 학교 (이선생님)', k => k.age >= 7 && k.age <= 18);
+  } else if (act === 'hosp_reg') {
+    state.hospStep = 1;
+    saveState();
+    showToast('📋 1단계 접수 완료! 2️⃣ 진료실 의사 선생님께 가세요.');
+  } else if (act === 'hosp_doc') {
+    if (state.hospStep < 1) return showToast('📋 먼저 1️⃣ 접수처에서 번호표를 뽑으세요!');
+    state.hospStep = 2;
+    const sickKid = state.kids.find(k => k.health < 100);
+    if (state.momHeat >= 70) state.hospDiagnosis = '엄마 열사병! 시원한 수액 주사가 필요해요.';
+    else if (state.momHealth < 100) state.hospDiagnosis = '엄마 피로 누적! 비타민 주사와 약 처방!';
+    else if (state.husband && state.husband.health < 100) state.hospDiagnosis = '아빠 몸살! 해열제 처방!';
+    else if (sickKid) state.hospDiagnosis = `${sickKid.name} 감기 기운! 약과 주사가 필요해요.`;
+    else state.hospDiagnosis = '모두 아주 건강합니다! 영양제 하나 드릴게요.';
+    saveState();
+    showToast(`🩺 의사 진찰: "${state.hospDiagnosis}" 3️⃣ 주사·약국으로 가세요!`);
+  } else if (act === 'hosp_treat') {
+    if (state.hospStep < 2) return showToast('🩺 먼저 2️⃣ 진료실에서 의사 진찰을 받으세요!');
+    if (state.money < 15) return showToast('💰 진료·약제비 15원이 필요해요!');
+    state.money -= 15;
+    state.momHealth = 100; state.momHeat = 0; state.momSickDays = 0;
+    if (state.husband) { state.husband.health = 100; state.husband.heat = 0; state.husband.sickDays = 0; }
+    state.kids.forEach(k => { k.health = 100; k.sickDays = 0; });
+    state.hospStep = 0; state.hospDiagnosis = '';
+    saveState(); updateHUD();
+    showToast('💉 주사와 약 처방 완료! 온 가족이 완전히 회복됐어요!');
+  } else if (act === 'baby') {
+    openBabyModal();
+  } else if (act === 'wedding') {
+    if (!state.husband) return showToast('💒 공원을 돌아다니는 남자에게 꽃을 선물하고 허락받아 결혼해요!');
+    const body = document.getElementById('act-body');
+    document.getElementById('act-title').textContent = `💒 ${state.husband.name}님과의 결혼 생활`;
+    body.innerHTML = '';
+    const rBtn = document.createElement('button'); rBtn.className = 'mini-btn'; rBtn.style.width = '100%';
+    rBtn.textContent = '💍 행복한 리마인드 결혼식! (기분 100%)';
+    rBtn.onclick = () => { state.momMood = 100; closeModal('act-modal'); saveState(); showToast(`💍 ${state.husband.name}님과 행복한 리마인드 결혼식!`); };
+    const dBtn = document.createElement('button'); dBtn.className = 'mini-btn red'; dBtn.style.width = '100%';
+    dBtn.textContent = `💔 ${state.husband.name}님과 이혼하기`;
+    dBtn.onclick = () => {
+      const oldName = state.husband.name;
+      state.husband = null; state.momMood = Math.max(0, state.momMood - 15);
+      state.approvedBachelors = {}; state.bachelorGifts = {}; state.rejectedBachelors = {};
+      closeModal('act-modal'); saveState(); updateHUD();
+      showToast(`💔 ${oldName}님과 이혼했어요. 다시 처음부터 인연을 만나야 해요!`);
+    };
+    body.appendChild(rBtn); body.appendChild(dBtn);
+    openModal('act-modal');
+  } else if (act === 'funeral') {
+    openFuneralModal();
+  }
+}
+
+function openCafeModal() {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = '☕ 달콤 카페';
+  body.innerHTML = '';
+  const items = [
+    { emoji: '🧊', name: '아이스 아메리카노·주스', sub: '더위(열사병) 싹! 에너지 +30', cost: 10, fn: () => {
+      state.momHeat = 0; state.momEnergy = Math.min(100, state.momEnergy + 30);
+      if (state.husband) state.husband.heat = 0;
+      showToast('🧊 시원한 음료 마시고 더위가 가셨어!');
+    }},
+    { emoji: '🍰', name: '딸기 케이크', sub: '기분 +30', cost: 15, fn: () => {
+      state.momMood = Math.min(100, state.momMood + 30);
+      showToast('🍰 케이크 진짜 달콤해!');
+    }},
+    { emoji: '🧪', name: '젊어지는 마법 스무디', sub: '엄마·남편 나이 -3살! (최소 18살)', cost: 30, fn: () => {
+      if (state.momAge <= 18 && (!state.husband || state.husband.age <= 18)) {
+        showToast('✨ 이미 최강 동안(18살)이에요!'); return false;
+      }
+      state.momAge = Math.max(18, state.momAge - 3);
+      if (state.husband) state.husband.age = Math.max(18, state.husband.age - 3);
+      showToast(`✨ 짠! 3살 젊어져서 ${state.momAge}살이 됐어요!`);
+    }},
+    { emoji: '💑', name: '남편과 카페 데이트', sub: '애들 학교 보내고 둘이서 데이트!', cost: 20, fn: () => {
+      if (!state.husband) { showToast('먼저 결혼해야 해요!'); return false; }
+      state.momMood = 100; state.momExpr = 'smile';
+      state.husband.speech = '자기야 사랑해 💕'; state.husband.speechTimer = 160;
+      showToast(`💑 ${state.husband.name}님과 오붓한 데이트!`);
+    }}
+  ];
+  items.forEach(it => {
+    const row = document.createElement('div'); row.className = 'item-row';
+    row.innerHTML = `<div class="item-info"><span class="item-emoji">${it.emoji}</span><div><div class="item-name">${it.name}</div><div class="item-sub">${it.sub}</div></div></div>`;
+    const btn = document.createElement('button'); btn.className = 'mini-btn amber'; btn.textContent = `💰${it.cost}`;
+    btn.onclick = () => {
+      if (state.money < it.cost) return showToast(`💰 ${it.cost}원이 부족해요!`);
+      if (it.fn() === false) return;
+      state.money -= it.cost; closeModal('act-modal'); saveState(); updateHUD();
+    };
+    row.appendChild(btn); body.appendChild(row);
+  });
+  openModal('act-modal');
+}
+
+function openFlowerShopModal() {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = '🌸 향기 꽃집';
+  body.innerHTML = '';
+  [
+    { key: 'rose', emoji: '🌹', name: '빨간 장미', cost: 10 },
+    { key: 'tulip', emoji: '🌷', name: '분홍 튤립', cost: 18 },
+    { key: 'sunflower', emoji: '🌻', name: '해바라기', cost: 22 },
+    { key: 'lily', emoji: '💐', name: '하얀 추모 꽃', cost: 15 }
+  ].forEach(fl => {
+    const row = document.createElement('div'); row.className = 'item-row';
+    row.innerHTML = `<div class="item-info"><span class="item-emoji">${fl.emoji}</span><div><div class="item-name">${fl.name} (보유 ${state.flowers[fl.key] || 0}개)</div></div></div>`;
+    const btn = document.createElement('button'); btn.className = 'mini-btn'; btn.textContent = `사기 💰${fl.cost}`;
+    btn.onclick = () => {
+      if (state.money < fl.cost) return showToast(`💰 ${fl.cost}원이 부족해요!`);
+      state.money -= fl.cost; state.flowers[fl.key] = (state.flowers[fl.key] || 0) + 1;
+      saveState(); updateHUD(); openFlowerShopModal(); showToast(`${fl.emoji} ${fl.name} 구매 완료!`);
+    };
+    row.appendChild(btn); body.appendChild(row);
+  });
+  openModal('act-modal');
+}
+
+function openSchoolModal(type, title, filterFn) {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = title;
+  body.innerHTML = '';
+  const matching = state.kids.filter(filterFn);
+  const here = matching.filter(k => k.atSchool === type);
+  const withMom = matching.filter(k => !k.atSchool);
+
+  if (withMom.length > 0) {
+    const b = document.createElement('button'); b.className = 'mini-btn blue'; b.style.width = '100%';
+    b.textContent = `🎒 ${withMom.map(k => k.name).join(', ')} 맡기고 우리끼리 놀기!`;
+    b.onclick = () => {
+      withMom.forEach(k => { k.atSchool = type; k.speech = '선생님 안녕하세요!'; k.speechTimer = 140; });
+      closeModal('act-modal'); saveState(); updateHUD();
+      showToast(`🎒 아이 ${withMom.length}명을 맡겼어! 이제 밖으로 나가 놀자~`);
+    };
+    body.appendChild(b);
+  }
+  if (here.length > 0) {
+    const b = document.createElement('button'); b.className = 'mini-btn green'; b.style.width = '100%';
+    b.textContent = `👋 ${here.map(k => k.name).join(', ')} 데려오기 (하원)`;
+    b.onclick = () => {
+      here.forEach(k => { k.atSchool = false; k.mood = Math.min(100, k.mood + 20); k.speech = '엄마 왔다!! 💕'; k.speechTimer = 160; });
+      state.pickupAlerted = false; closeModal('act-modal'); saveState(); updateHUD();
+      showToast(`👋 아이 ${here.length}명을 데려왔어요!`);
+    };
+    body.appendChild(b);
+  }
+  if (matching.length === 0) {
+    body.innerHTML = `<div style="text-align:center;color:#6b7280;padding:10px;">해당 나이의 아이가 없어요!</div>`;
+  }
+  openModal('act-modal');
+}
+
+function openBabyModal() {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = '👶 병원에서 아기 맞이하기';
+  body.innerHTML = '';
+
+  if (state.husband) {
+    if (!state.pregnant) {
+      const pBtn = document.createElement('button'); pBtn.className = 'mini-btn amber'; pBtn.style.width = '100%';
+      pBtn.textContent = '🤰 스스로 임신 시작하기';
+      pBtn.onclick = () => {
+        state.pregnant = true; state.pregnantDays = 0; state.pregnantFather = state.husband.name;
+        closeModal('act-modal'); saveState(); updateHUD();
+        showToast(`🤰 ${state.pregnantFather}님의 아이를 임신했어요! 하루가 지나면 병원에서 아기를 낳을 수 있어요!`);
+      };
+      body.appendChild(pBtn);
+    } else if ((state.pregnantDays || 0) < 1) {
+      const info = document.createElement('div');
+      info.style.cssText = 'text-align:center;color:#db2777;font-weight:800;padding:10px;';
+      info.textContent = `🤰 ${state.pregnantFather || '남편'}님의 아이를 임신 중이에요! 밤에 자고 하루가 지나면 아기를 낳을 수 있어요!`;
+      body.appendChild(info);
+    } else {
+      const b = document.createElement('button'); b.className = 'mini-btn'; b.style.width = '100%';
+      b.textContent = `👶 ${state.pregnantFather || '남편'}님의 아기 낳기 (20원)`;
+      b.onclick = () => {
+        if (state.money < 20) return showToast('💰 20원이 부족해요!');
+        closeModal('act-modal');
+        const def = DEFAULT_KID_NAMES[state.kids.length % DEFAULT_KID_NAMES.length];
+        const dadName = state.pregnantFather || (state.husband ? state.husband.name : '엄마');
+        promptNewBabyName(def, chosen => {
+          state.money -= 20; state.pregnant = false; state.pregnantDays = 0; state.pregnantFather = '';
+          const pal = CHILD_PALETTES[state.kids.length % CHILD_PALETTES.length];
+          state.kids.push({ id: Date.now() + Math.random(), name: chosen, fatherName: dadName, age: 1, mood: 100, health: 100, atSchool: false, hair: pal.hair, shirt: pal.shirt, face: 'round', expr: 'smile', speech: '응애!', speechTimer: 160, sickDays: 0 });
+          saveState(); updateHUD(); showToast(`🎉 ${dadName}님의 새 아기 '${chosen}'(1살)가 태어났어요!`);
+        });
+      };
+      body.appendChild(b);
+    }
+  } else {
+    const noH = document.createElement('div');
+    noH.style.cssText = 'text-align:center;color:#6b7280;font-size:13px;padding:8px;';
+    noH.textContent = '💍 아기를 낳으려면 먼저 결혼해야 해요!';
+    body.appendChild(noH);
+  }
+
+  const adopt = document.createElement('button'); adopt.className = 'mini-btn blue'; adopt.style.width = '100%';
+  adopt.textContent = '💖 아기 입양하기 (50원)';
+  adopt.onclick = () => {
+    if (state.money < 50) return showToast('💰 50원이 부족해요!');
+    closeModal('act-modal');
+    const def = DEFAULT_KID_NAMES[state.kids.length % DEFAULT_KID_NAMES.length];
+    promptNewBabyName(def, chosen => {
+      state.money -= 50;
+      const pal = CHILD_PALETTES[state.kids.length % CHILD_PALETTES.length];
+      state.kids.push({ id: Date.now() + Math.random(), name: chosen, fatherName: '입양', age: 1, mood: 100, health: 100, atSchool: false, hair: pal.hair, shirt: pal.shirt, face: 'round', expr: 'smile', speech: '안녕!', speechTimer: 160, sickDays: 0 });
+      saveState(); updateHUD(); showToast(`💖 '${chosen}'(1살)를 입양했어요!`);
+    });
+  };
+  body.appendChild(adopt);
+  openModal('act-modal');
+}
+
+function openFuneralModal() {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = '🕊️ 장례식장 추모 공간';
+  body.innerHTML = '';
+  if (state.memorials.length === 0) {
+    body.innerHTML = '<div style="text-align:center;color:#6b7280;padding:12px;">아직 하늘나라로 간 가족이 없어요.</div>';
+  } else {
+    state.memorials.forEach(m => {
+      const row = document.createElement('div'); row.className = 'item-row';
+      row.innerHTML = `<div class="item-info"><span class="item-emoji">🕊️</span><div><div class="item-name">${m.name} (${m.age}살)</div><div class="item-sub">추모 꽃 ${m.flowers}송이</div></div></div>`;
+      const btn = document.createElement('button'); btn.className = 'mini-btn blue'; btn.textContent = '💐 꽃 놓기';
+      btn.onclick = () => {
+        if (totalFlowers() <= 0) return showToast('🌸 꽃집에서 꽃을 사 오세요!');
+        consumeOneFlower(); m.flowers += 1; saveState(); updateHUD(); openFuneralModal();
+      };
+      row.appendChild(btn); body.appendChild(row);
+    });
+  }
+  if (!state.momAlive) {
+    const rev = document.createElement('button'); rev.className = 'mini-btn green'; rev.style.width = '100%';
+    rev.textContent = '✨ 새 삶으로 다시 태어나기';
+    rev.onclick = () => { state.momAlive = true; state.momHealth = 100; state.momHeat = 0; closeModal('act-modal'); saveState(); updateHUD(); showToast('✨ 다시 건강하게 돌아왔어요!'); };
+    body.appendChild(rev);
+  }
+  openModal('act-modal');
+}
+
+function openFamilyModal() {
+  const list = document.getElementById('fam-list');
+  list.innerHTML = '';
+
+  const momRow = document.createElement('div'); momRow.className = 'item-row';
+  const dadTag = state.pregnantFather ? ` · 아빠: ${state.pregnantFather}` : '';
+  const pregText = state.pregnant ? ((state.pregnantDays || 0) >= 1 ? ` · 🤰 출산 가능!${dadTag}` : ` · 🤰 임신 중${dadTag}`) : '';
+  momRow.innerHTML = `<div class="item-info"><span class="item-emoji">${state.momHeat >= 70 ? '🥵' : state.pregnant ? '🤰' : '👩'}</span><div><div class="item-name">${state.momName} (${state.momAge}살 · 엄마)${pregText}</div><div class="item-sub">❤️ ${Math.round(state.momHealth)}% · 🌡️더위 ${Math.round(state.momHeat)}% · 🧼청결 ${Math.round(state.momClean)}%</div></div></div>`;
+  if (state.husband && !state.pregnant) {
+    const pb = document.createElement('button'); pb.className = 'mini-btn amber'; pb.textContent = '🤰 임신하기';
+    pb.onclick = () => {
+      state.pregnant = true; state.pregnantDays = 0; state.pregnantFather = state.husband.name;
+      saveState(); openFamilyModal();
+      showToast(`🤰 ${state.pregnantFather}님의 아이를 임신했어요! 하루가 지나면 병원에서 아기를 낳을 수 있어요!`);
+    };
+    momRow.appendChild(pb);
+  }
+  list.appendChild(momRow);
+
+  state.husbands.forEach((h, hIdx) => {
+    const hRow = document.createElement('div'); hRow.className = 'item-row';
+    const sepText = h.separate ? ' · 🚶 따로' : ' · 💑 같이';
+    hRow.innerHTML = `<div class="item-info"><span class="item-emoji">👨</span><div><div class="item-name">${h.name} (${h.age}살 · ${h.job})</div><div class="item-sub">❤️ ${Math.round(h.health)}% · 💰+${h.salary}원${sepText}</div></div></div>`;
+    const btnBox = document.createElement('div');
+    btnBox.style.cssText = 'display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;';
+    if (!state.pregnant) {
+      const pb = document.createElement('button'); pb.className = 'mini-btn'; pb.textContent = '🤰 임신';
+      pb.onclick = () => {
+        state.pregnant = true; state.pregnantDays = 0; state.pregnantFather = h.name;
+        saveState(); openFamilyModal();
+        showToast(`🤰 ${h.name}님의 아이를 임신했어요! 하루가 지나면 병원에서 낳을 수 있어요!`);
+      };
+      btnBox.appendChild(pb);
+    }
+    const sb = document.createElement('button'); sb.className = 'mini-btn blue';
+    sb.textContent = h.separate ? '💑 같이' : '🚶 따로';
+    sb.onclick = () => {
+      h.separate = !h.separate;
+      if (h.separate) {
+        h.x = state.scene === 'town' ? state.playerX + 80 : 900;
+        h.y = state.scene === 'town' ? state.playerY : 520;
+        h.vx = 0.8; h.vy = 0.5;
+        h.speech = '잠깐 딴 데 다녀올게!'; h.speechTimer = 150;
+        showToast(`🚶 ${h.name}님이 따로 돌아다니기 시작했어요!`);
+      } else {
+        h.speech = '다시 같이 가자 여보!'; h.speechTimer = 150;
+        showToast(`💑 ${h.name}님과 다시 같이 다녀요!`);
+      }
+      saveState(); openFamilyModal();
+    };
+    const fb = document.createElement('button'); fb.className = 'mini-btn amber'; fb.textContent = '💢 싸움';
+    fb.onclick = () => {
+      state.momMood = Math.max(0, state.momMood - 20);
+      if (Math.random() < 0.35) {
+        state.husbands.splice(hIdx, 1);
+        state.approvedBachelors = {}; state.bachelorGifts = {}; state.rejectedBachelors = {};
+        closeModal('fam-modal'); saveState(); updateHUD();
+        showToast(`💔 싸우다가 남편 ${h.name}님이 먼저 이혼하자고 하고 집을 나갔어요!`);
+      } else {
+        h.speech = '왜 화내요! 😤'; h.speechTimer = 150;
+        closeModal('fam-modal'); saveState(); showToast(`😤 ${h.name}와(과) 부부싸움!`);
+      }
+    };
+    const db = document.createElement('button'); db.className = 'mini-btn red'; db.textContent = '💔 이혼';
+    db.onclick = () => {
+      state.husbands.splice(hIdx, 1);
+      state.momMood = Math.max(0, state.momMood - 15);
+      state.approvedBachelors = {}; state.bachelorGifts = {}; state.rejectedBachelors = {};
+      closeModal('fam-modal'); saveState(); updateHUD();
+      showToast(`💔 ${h.name}님과 이혼했어요!`);
+    };
+    btnBox.appendChild(sb); btnBox.appendChild(fb); btnBox.appendChild(db);
+    hRow.appendChild(btnBox);
+    list.appendChild(hRow);
+  });
+
+  state.kids.forEach(k => {
+    const st = stageInfo(k.age);
+    const where = k.atSchool === 'school' ? '🏫 학교' : (k.atSchool === 'kindergarten' ? '🧸 유치원' : '👨‍👩‍👧 함께');
+    const dadInfo = k.fatherName ? ` · 아빠: ${k.fatherName}` : '';
+    const row = document.createElement('div'); row.className = 'item-row';
+    row.innerHTML = `<div class="item-info"><span class="item-emoji">${k.health < 70 ? '🤒' : '🧒'}</span><div><div class="item-name">${k.name} (${k.age}살 · ${st.label})</div><div class="item-sub">${where}${dadInfo} · ❤️ ${Math.round(k.health)}% · 😊 ${Math.round(k.mood)}%</div></div></div>`;
+    if (k.age >= 19 && !k.partnerName) {
+      const mb = document.createElement('button'); mb.className = 'mini-btn'; mb.textContent = '💍 배우자 고르기';
+      mb.onclick = () => { closeModal('fam-modal'); openKidPartnerModal(k); };
+      row.appendChild(mb);
+    } else if (k.partnerName) {
+      const tag = document.createElement('span');
+      tag.style.cssText = 'font-size:12px;font-weight:800;color:#db2777;';
+      tag.textContent = `💍 ${k.partnerName}`;
+      row.appendChild(tag);
+    }
+    list.appendChild(row);
+  });
+
+  openModal('fam-modal');
+}
+
+function openKidPartnerModal(k) {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = `💍 ${k.name}의 배우자 직접 고르기`;
+  body.innerHTML = '';
+  k.rejectedPartners = k.rejectedPartners || {};
+  const candidates = [
+    { name: '서준', job: '화가', emoji: '🎨' },
+    { name: '도윤', job: '소방관', emoji: '🚒' },
+    { name: '예준', job: '선생님', emoji: '📚' },
+    { name: '하린', job: '음악가', emoji: '🎵' },
+    { name: '지우', job: '파티셰', emoji: '🥐' }
+  ];
+  candidates.forEach(c => {
+    const rej = !!k.rejectedPartners[c.name];
+    const row = document.createElement('div'); row.className = 'item-row';
+    row.innerHTML = `<div class="item-info"><span class="item-emoji">${rej ? '💔' : c.emoji}</span><div><div class="item-name">${c.name} (${c.job})</div><div class="item-sub">${rej ? '❌ 거절당함' : '고백해 볼까요?'}</div></div></div>`;
+    if (!rej) {
+      const btn = document.createElement('button'); btn.className = 'mini-btn'; btn.textContent = '고백하기 💐';
+      btn.onclick = () => {
+        if (Math.random() < 0.72) {
+          k.partnerName = `${c.name}(${c.job})`;
+          closeModal('act-modal'); saveState();
+          showToast(`🎊 ${k.name}이(가) 직접 고른 ${c.name}님과 결혼했어요!`);
+        } else {
+          k.rejectedPartners[c.name] = true;
+          saveState(); openKidPartnerModal(k);
+          showToast(`💔 ${c.name}: "미안해요, 다른 인연을 찾아보세요!"`);
+        }
+      };
+      row.appendChild(btn);
+    }
+    body.appendChild(row);
+  });
+  openModal('act-modal');
+}
+
+// --- Simulation ---
+let lastTick = Date.now();
+let proposalCooldown = 14;
+const raindrops = Array.from({ length: 70 }, () => ({ x: Math.random() * 1200, y: Math.random() * 900, l: 10 + Math.random() * 14 }));
+
+function tick() {
+  const now = Date.now();
+  const dt = Math.min(0.1, (now - lastTick) / 1000);
+  lastTick = now;
+
+  // Incoming proposal from a bachelor when single in town
+  if (state.scene === 'town' && state.momAlive && !state.husband && !document.querySelector('.modal-back.open')) {
+    proposalCooldown -= dt;
+    if (proposalCooldown <= 0) {
+      proposalCooldown = 28;
+      const suitor = BACHELORS[Math.floor(Math.random() * BACHELORS.length)];
+      if (!(state.rejectedBachelors && state.rejectedBachelors[suitor.id])) {
+        openIncomingProposalModal(suitor);
+      }
+    }
+  }
+
+  // Weather cycle every ~45 seconds
+  state.weatherTimer += dt;
+  if (state.weatherTimer > 45) {
+    state.weatherTimer = 0;
+    state.weatherIdx = (state.weatherIdx + 1) % WEATHERS.length;
+    const nw = WEATHERS[state.weatherIdx];
+    showToast(`${nw.emoji} 날씨가 '${nw.name}'(으)로 바뀌었어!`);
+  }
+
+  // Clock
+  const prevHour = Math.floor(state.gameMinutes / 60) % 24;
+  state.gameMinutes += dt * 3;
+  if (state.gameMinutes >= 24 * 60) {
+    state.gameMinutes -= 24 * 60;
+    state.day += 1; state.pickupAlerted = false;
+    state.momAge += 1;
+    if (state.pregnant) {
+      state.pregnantDays = (state.pregnantDays || 0) + 1;
+      if (state.pregnantDays === 1) showToast('🤰 아기가 나올 때가 됐어요! 병원에서 아기를 낳으세요!');
+    }
+    if (state.momAlive && (state.momHealth < 100 || state.momHeat >= 70)) {
+      state.momSickDays = (state.momSickDays || 0) + 1;
+      state.momHealth = Math.max(0, state.momHealth - 34);
+      if (state.momSickDays >= 3) {
+        state.momAlive = false; state.momHealth = 0;
+        state.memorials.push({ name: state.momName, age: state.momAge, flowers: 0 });
+        showToast(`😢 ${state.momName}님이 3일 동안 아팠는데 치료 못 받아 하늘나라로 떠났어요...`);
+      } else {
+        showToast(`🤒 ${state.momName}님이 아픈 지 ${state.momSickDays}일째! 3일 전에 병원에 가세요!`);
+      }
+    }
+    if (state.husband) {
+      state.husband.age += 1; state.money += state.husband.salary;
+      if (state.husband.health < 100 || state.husband.heat >= 70) {
+        state.husband.sickDays = (state.husband.sickDays || 0) + 1;
+        state.husband.health = Math.max(0, state.husband.health - 34);
+        if (state.husband.sickDays >= 3) {
+          state.memorials.push({ name: state.husband.name, age: state.husband.age, flowers: 0 });
+          showToast(`😢 남편 ${state.husband.name}님이 3일 동안 아파서 하늘나라로 떠났어요...`);
+          state.husband = null;
+        }
+      }
+    }
+    for (let i = state.kids.length - 1; i >= 0; i--) {
+      const k = state.kids[i];
+      k.age += 1;
+      if (k.health < 100) {
+        k.sickDays = (k.sickDays || 0) + 1;
+        k.health = Math.max(0, k.health - 34);
+        if (k.sickDays >= 3) {
+          state.memorials.push({ name: k.name, age: k.age, flowers: 0 });
+          showToast(`😢 ${k.name}이(가) 3일 동안 병원에 못 가 하늘나라로 떠났어요...`);
+          state.kids.splice(i, 1);
+        }
+      }
+    }
+  }
+  const curHour = Math.floor(state.gameMinutes / 60) % 24;
+  if (curHour >= 15 && !state.pickupAlerted && state.kids.some(k => k.atSchool)) {
+    state.pickupAlerted = true;
+    showToast('🔔 15시 하교 시간! 학교·유치원에서 아이들을 데리러 오세요!');
+  }
+
+  // Heatstroke / Sunstroke outdoors in daytime (makes sick, but takes 3 days without hospital to die)
+  const w = WEATHERS[state.weatherIdx % WEATHERS.length];
+  if (state.scene === 'town' && curHour >= 10 && curHour <= 16 && w.heat > 0) {
+    state.momHeat = Math.min(100, state.momHeat + dt * w.heat * 1.8);
+    if (state.momHeat >= 70 && state.momAlive && state.momHealth > 65) {
+      state.momHealth = 65;
+      showToast('🥵 열사병에 걸렸어요! 3일 안에 병원이나 카페·욕실로 가세요!');
+    }
+  } else {
+    state.momHeat = Math.max(0, state.momHeat - dt * 3);
+  }
+
+  if (Math.floor(prevHour) !== Math.floor(curHour) || Math.floor(now / 500) !== Math.floor((now - dt * 1000) / 500)) {
+    updateHUD();
+  }
+
+  // Movement
+  let dx = 0, dy = 0;
+  if (keys['ArrowUp'] || keys['w'] || padState.up) dy -= 1;
+  if (keys['ArrowDown'] || keys['s'] || padState.down) dy += 1;
+  if (keys['ArrowLeft'] || keys['a'] || padState.left) dx -= 1;
+  if (keys['ArrowRight'] || keys['d'] || padState.right) dx += 1;
+  if (dx || dy) {
+    const len = Math.hypot(dx, dy);
+    const spd = 230 * dt;
+    state.playerX += (dx / len) * spd;
+    state.playerY += (dy / len) * spd;
+  }
+
+  if (state.scene === 'town') {
+    state.playerX = Math.max(30, Math.min(WORLD_W - 30, state.playerX));
+    state.playerY = Math.max(40, Math.min(WORLD_H - 30, state.playerY));
+    for (const b of BUILDINGS) {
+      if (Math.hypot(b.doorX - state.playerX, b.doorY - state.playerY) < 34) { enterBuilding(b.id); break; }
+    }
+    for (const b of BACHELORS) {
+      b.x += b.vx * 45 * dt; b.y += b.vy * 45 * dt;
+      if (b.x < 120 || b.x > WORLD_W - 120) b.vx *= -1;
+      if (b.y < 420 || b.y > 760) b.vy *= -1;
+    }
+    for (const n of TOWN_NPCS) {
+      n.x += n.vx * 40 * dt; n.y += n.vy * 40 * dt;
+      if (n.x < 120 || n.x > WORLD_W - 120) n.vx *= -1;
+      if (n.y < 420 || n.y > 760) n.vy *= -1;
+    }
+  } else {
+    const ind = INDOORS[state.scene];
+    state.playerX = Math.max(45, Math.min(ind.w - 45, state.playerX));
+    state.playerY = Math.max(100, Math.min(ind.h - 45, state.playerY));
+    if (Math.hypot(ind.exitX - state.playerX, ind.exitY - state.playerY) < 30) exitToTown();
+  }
+
+  state.husbands.forEach(h => {
+    if (h.speechTimer > 0) h.speechTimer--;
+    if (h.separate) {
+      h.x = (h.x ?? 800) + (h.vx ?? 0.8);
+      h.y = (h.y ?? 520) + (h.vy ?? 0.5);
+      if (h.x < 120 || h.x > WORLD_W - 120) h.vx = -(h.vx ?? 0.8);
+      if (h.y < 380 || h.y > WORLD_H - 90) h.vy = -(h.vy ?? 0.5);
+    }
+  });
+  for (let i = state.kids.length - 1; i >= 0; i--) {
+    const k = state.kids[i];
+    if (k.speechTimer > 0) k.speechTimer--;
+    if (!k.atSchool && k.health === 100 && Math.random() < 0.00025) {
+      k.health = 70;
+      k.sickDays = 0;
+      k.speech = '엄마 아파요 🤒';
+      k.speechTimer = 180;
+      showToast(`🤒 ${k.name}이(가) 아파요! 3일 안에 병원에 데려가세요!`);
+    }
+  }
+}
+
+// --- 3D / 2.5D Drawing ---
+function drawBuilding25D(b, isNight) {
+  const depth = 26;
+  ctx.fillStyle = 'rgba(0,0,0,0.16)';
+  ctx.beginPath(); ctx.ellipse(b.x + b.w / 2 + 12, b.y + b.h + 10, b.w * 0.56, 20, 0, 0, Math.PI * 2); ctx.fill();
+
+  ctx.fillStyle = b.side;
+  ctx.beginPath();
+  ctx.moveTo(b.x + b.w, b.y); ctx.lineTo(b.x + b.w + depth, b.y - depth * 0.6);
+  ctx.lineTo(b.x + b.w + depth, b.y + b.h - depth * 0.6); ctx.lineTo(b.x + b.w, b.y + b.h);
+  ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 2; ctx.stroke();
+
+  ctx.fillStyle = b.wall; ctx.fillRect(b.x, b.y, b.w, b.h); ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+  ctx.fillStyle = b.roof;
+  ctx.beginPath(); ctx.moveTo(b.x - 14, b.y + 4); ctx.lineTo(b.x + b.w / 2, b.y - 54); ctx.lineTo(b.x + b.w + 14, b.y + 4); ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = b.roof;
+  ctx.beginPath();
+  ctx.moveTo(b.x + b.w / 2, b.y - 54); ctx.lineTo(b.x + b.w / 2 + depth, b.y - 54 - depth * 0.6);
+  ctx.lineTo(b.x + b.w + 14 + depth, b.y + 4 - depth * 0.6); ctx.lineTo(b.x + b.w + 14, b.y + 4);
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+
+  ctx.fillStyle = isNight ? '#fde047' : '#bae6fd';
+  ctx.fillRect(b.x + 22, b.y + 30, 38, 34); ctx.strokeRect(b.x + 22, b.y + 30, 38, 34);
+  ctx.fillRect(b.x + b.w - 60, b.y + 30, 38, 34); ctx.strokeRect(b.x + b.w - 60, b.y + 30, 38, 34);
+
+  ctx.fillStyle = '#78350f';
+  ctx.fillRect(b.x + b.w / 2 - 22, b.y + b.h - 56, 44, 56); ctx.strokeRect(b.x + b.w / 2 - 22, b.y + b.h - 56, 44, 56);
+
+  ctx.fillStyle = '#fef08a';
+  ctx.beginPath(); ctx.ellipse(b.doorX, b.doorY, 26, 12, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#f59e0b'; ctx.stroke();
+
+  ctx.fillStyle = 'rgba(255,255,255,0.95)';
+  ctx.beginPath(); ctx.roundRect(b.x + b.w / 2 - 58, b.y - 24, 116, 26, 10); ctx.fill();
+  ctx.strokeStyle = '#e5e7eb'; ctx.stroke();
+  ctx.fillStyle = '#111827'; ctx.font = 'bold 14px Jua, sans-serif'; ctx.textAlign = 'center';
+  ctx.fillText(`${b.emoji} ${b.name}`, b.x + b.w / 2, b.y - 6);
+}
+
+function drawTree25D(t) {
+  ctx.fillStyle = 'rgba(0,0,0,0.15)';
+  ctx.beginPath(); ctx.ellipse(t.x + 6, t.y + 12, 26, 11, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#78350f'; ctx.fillRect(t.x - 8, t.y - 24, 16, 36);
+  ctx.fillStyle = '#15803d'; ctx.beginPath(); ctx.arc(t.x + 4, t.y - 38, 28, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#22c55e'; ctx.beginPath(); ctx.arc(t.x - 4, t.y - 44, 26, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#4ade80'; ctx.beginPath(); ctx.arc(t.x - 10, t.y - 52, 14, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawLamp25D(l, isNight) {
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.beginPath(); ctx.ellipse(l.x, l.y + 4, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#334155'; ctx.fillRect(l.x - 3, l.y - 52, 6, 54);
+  ctx.fillStyle = isNight ? '#fef08a' : '#e2e8f0';
+  ctx.beginPath(); ctx.arc(l.x, l.y - 56, 9, 0, Math.PI * 2); ctx.fill();
+}
+
+function drawCharacter3D(x, y, name, age, hair, shirt, scale = 1, speech = '', face = 'round', expr = 'smile') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+
+  // 3D drop shadow
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.beginPath(); ctx.ellipse(0, 17, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
+
+  // Legs with shading
+  ctx.fillStyle = '#1e293b'; ctx.fillRect(-7, 2, 5, 14); ctx.fillRect(2, 2, 5, 14);
+
+  // 3D shaded torso
+  const bodyGrad = ctx.createLinearGradient(-12, -16, 12, 6);
+  bodyGrad.addColorStop(0, shirt);
+  bodyGrad.addColorStop(1, 'rgba(0,0,0,0.28)');
+  ctx.fillStyle = shirt;
+  ctx.beginPath(); ctx.roundRect(-13, -16, 26, 23, 9); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath(); ctx.roundRect(-10, -14, 9, 15, 5); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+
+  // 3D Head shape
+  const rx = face === 'oval' ? 11.5 : (face === 'chubby' ? 15 : 13.5);
+  const ry = face === 'oval' ? 14 : 13;
+  const headGrad = ctx.createRadialGradient(-4, -33, 2, 0, -28, 16);
+  headGrad.addColorStop(0, '#fef3c7');
+  headGrad.addColorStop(1, '#fcd34d');
+  ctx.fillStyle = headGrad;
+  ctx.beginPath(); ctx.ellipse(0, -29, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.stroke();
+
+  // Hair with 3D highlight
+  ctx.fillStyle = hair;
+  ctx.beginPath(); ctx.ellipse(0, -34, rx + 0.5, ry * 0.72, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = 'rgba(255,255,255,0.2)';
+  ctx.beginPath(); ctx.ellipse(-4, -39, 5, 2.5, -0.3, 0, Math.PI * 2); ctx.fill();
+
+  // Expression
+  ctx.fillStyle = '#111827';
+  if (expr === 'wink') {
+    ctx.beginPath(); ctx.arc(-4.5, -28, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(2.5, -28); ctx.lineTo(6.5, -28); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.stroke();
+  } else if (expr === 'cool') {
+    ctx.fillRect(-8, -31, 6, 4); ctx.fillRect(2, -31, 6, 4); ctx.fillRect(-2, -30, 4, 1.5);
+  } else if (expr === 'angry') {
+    ctx.beginPath(); ctx.arc(-4.5, -27, 2, 0, Math.PI * 2); ctx.arc(4.5, -27, 2, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-7, -32); ctx.lineTo(-2, -30); ctx.moveTo(7, -32); ctx.lineTo(2, -30); ctx.strokeStyle = '#111827'; ctx.lineWidth = 2; ctx.stroke();
+  } else {
+    ctx.beginPath(); ctx.arc(-4.5, -28, 2, 0, Math.PI * 2); ctx.arc(4.5, -28, 2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // Blush
+  ctx.fillStyle = 'rgba(251,113,133,0.45)';
+  ctx.beginPath(); ctx.arc(-7.5, -24, 2.5, 0, Math.PI * 2); ctx.arc(7.5, -24, 2.5, 0, Math.PI * 2); ctx.fill();
+
+  ctx.restore();
+
+  // Name + Age tag
+  const label = age != null ? `${name} (${age}살)` : name;
+  ctx.font = 'bold 12px Jua, sans-serif';
+  const tw = ctx.measureText(label).width + 14;
+  const tagY = y - 52 * scale;
+  ctx.fillStyle = 'rgba(255,255,255,0.92)';
+  ctx.beginPath(); ctx.roundRect(x - tw / 2, tagY - 14, tw, 19, 9); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,0.12)'; ctx.lineWidth = 1; ctx.stroke();
+  ctx.fillStyle = '#111827'; ctx.textAlign = 'center';
+  ctx.fillText(label, x, tagY);
+
+  if (speech) {
+    const sw = ctx.measureText(speech).width + 18;
+    const sy = tagY - 24;
+    ctx.fillStyle = '#fff';
+    ctx.beginPath(); ctx.roundRect(x - sw / 2, sy - 16, sw, 22, 10); ctx.fill();
+    ctx.strokeStyle = '#ff7aa8'; ctx.stroke();
+    ctx.fillStyle = '#be185d'; ctx.fillText(speech, x, sy);
+  }
+}
+
+function render() {
+  const dpr = window.devicePixelRatio || 1;
+  const cw = wrap.clientWidth;
+  const ch = wrap.clientHeight;
+  if (canvas.width !== Math.floor(cw * dpr) || canvas.height !== Math.floor(ch * dpr)) {
+    canvas.width = Math.floor(cw * dpr);
+    canvas.height = Math.floor(ch * dpr);
+  }
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  const hour = Math.floor(state.gameMinutes / 60) % 24;
+  const isNight = hour >= 20 || hour < 6;
+  const isEvening = hour >= 17 && hour < 20;
+  const w = WEATHERS[state.weatherIdx % WEATHERS.length];
+
+  if (state.scene === 'town') {
+    const camX = Math.max(0, Math.min(WORLD_W - cw, state.playerX - cw / 2));
+    const camY = Math.max(0, Math.min(WORLD_H - ch, state.playerY - ch / 2));
+
+    ctx.fillStyle = w.id === 'hot' ? '#bef264' : '#86efac';
+    ctx.fillRect(0, 0, cw, ch);
+
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(80, 355, WORLD_W - 160, 72);
+    ctx.fillRect(80, 775, WORLD_W - 160, 72);
+    ctx.fillRect(460, 355, 72, 490);
+    ctx.fillRect(1080, 355, 72, 490);
+
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath(); ctx.roundRect(570, 455, 470, 290, 30); ctx.fill();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.ellipse(805, 600, 95, 55, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Laundry line outside home if hung
+    if (state.laundryHung) {
+      ctx.strokeStyle = '#64748b'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(110, 310); ctx.lineTo(155, 310); ctx.stroke();
+      ctx.fillStyle = '#f472b6'; ctx.fillRect(115, 310, 12, 16);
+      ctx.fillStyle = '#60a5fa'; ctx.fillRect(133, 310, 12, 16);
+    }
+
+    const items = [];
+    BUILDINGS.forEach(b => items.push({ y: b.y + b.h, draw: () => drawBuilding25D(b, isNight) }));
+    TREES.forEach(t => items.push({ y: t.y, draw: () => drawTree25D(t) }));
+    STREETLAMPS.forEach(l => items.push({ y: l.y, draw: () => drawLamp25D(l, isNight) }));
+    BACHELORS.forEach(b => items.push({ y: b.y, draw: () => drawCharacter3D(b.x, b.y, b.name, b.age, b.hair, b.shirt, 1, '', b.face, b.expr) }));
+    TOWN_NPCS.forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
+
+    if (state.momAlive) {
+      items.push({ y: state.playerY, draw: () => drawCharacter3D(state.playerX, state.playerY, state.momName, state.momAge, state.momHair, state.momShirt, 1.05, state.momHeat >= 70 ? '너무 더워 🥵' : '', state.momFace, state.momExpr) });
+    }
+    state.husbands.forEach((h, hIdx) => {
+      const hx = h.separate ? (h.x ?? 800) : (state.playerX - 38 - hIdx * 28);
+      const hy = h.separate ? (h.y ?? 520) : (state.playerY - 12);
+      items.push({ y: hy, draw: () => drawCharacter3D(hx, hy, h.name, h.age, h.hair, h.shirt, 1.05, h.speechTimer > 0 ? h.speech : '', h.face, h.expr) });
+    });
+    let followIdx = 0;
+    state.kids.forEach(k => {
+      if (k.atSchool) return;
+      followIdx++;
+      const angle = followIdx * 1.1;
+      const kx = state.playerX + Math.cos(angle) * (40 + followIdx * 10);
+      const ky = state.playerY + Math.sin(angle) * (24 + followIdx * 6);
+      const st = stageInfo(k.age);
+      items.push({ y: ky, draw: () => drawCharacter3D(kx, ky, k.name, k.age, k.hair, k.shirt, st.scale, k.speechTimer > 0 ? k.speech : '', k.face || 'round', k.expr || 'smile') });
+    });
+
+    items.sort((a, b) => a.y - b.y);
+    items.forEach(it => it.draw());
+    ctx.restore();
+
+    // Rain effect
+    if (w.id === 'rain') {
+      ctx.strokeStyle = 'rgba(186, 230, 253, 0.75)';
+      ctx.lineWidth = 2;
+      raindrops.forEach(r => {
+        r.y = (r.y + 11) % ch;
+        r.x = (r.x - 2 + cw) % cw;
+        ctx.beginPath(); ctx.moveTo(r.x, r.y); ctx.lineTo(r.x - 4, r.y + r.l); ctx.stroke();
+      });
+    }
+
+    if (isEvening) {
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.16)';
+      ctx.fillRect(0, 0, cw, ch);
+    } else if (isNight) {
+      // Night darkness: hard to see far away, only light around player!
+      const px = state.playerX - camX;
+      const py = state.playerY - camY;
+      const dark = ctx.createRadialGradient(px, py, 65, px, py, 240);
+      dark.addColorStop(0, 'rgba(15, 23, 42, 0.12)');
+      dark.addColorStop(0.55, 'rgba(15, 23, 42, 0.65)');
+      dark.addColorStop(1, 'rgba(2, 6, 23, 0.90)');
+      ctx.fillStyle = dark;
+      ctx.fillRect(0, 0, cw, ch);
+    }
+  } else {
+    const ind = INDOORS[state.scene];
+    ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, cw, ch);
+    const offX = (cw - ind.w) / 2, offY = (ch - ind.h) / 2;
+    ctx.save(); ctx.translate(offX, offY);
+
+    ctx.fillStyle = ind.floorColor; ctx.beginPath(); ctx.roundRect(0, 0, ind.w, ind.h, 24); ctx.fill();
+    ctx.fillStyle = ind.wallColor; ctx.beginPath(); ctx.roundRect(0, 0, ind.w, 120, [24, 24, 0, 0]); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,0.1)'; ctx.lineWidth = 3; ctx.strokeRect(0, 120, ind.w, ind.h - 120);
+
+    ind.spots.forEach(s => {
+      ctx.fillStyle = 'rgba(0,0,0,0.14)'; ctx.beginPath(); ctx.roundRect(s.x - s.w / 2 + 6, s.y - s.h / 2 + 8, s.w, s.h, 14); ctx.fill();
+      ctx.fillStyle = s.color; ctx.beginPath(); ctx.roundRect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h, 14); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Jua, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(s.name, s.x, s.y + 4);
+    });
+
+    ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.ellipse(ind.exitX, ind.exitY, 36, 16, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#92400e'; ctx.font = 'bold 13px Jua, sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('🚪 밖으로', ind.exitX, ind.exitY + 4);
+
+    const items = [];
+    ind.npcs.forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
+    if (state.momAlive) {
+      items.push({ y: state.playerY, draw: () => drawCharacter3D(state.playerX, state.playerY, state.momName, state.momAge, state.momHair, state.momShirt, 1.05, '', state.momFace, state.momExpr) });
+    }
+    state.husbands.filter(h => !h.separate).forEach((h, hIdx) => {
+      items.push({ y: state.playerY - 12, draw: () => drawCharacter3D(state.playerX - 40 - hIdx * 28, state.playerY - 12, h.name, h.age, h.hair, h.shirt, 1.05, '', h.face, h.expr) });
+    });
+    let slot = 0;
+    state.kids.forEach(k => {
+      const st = stageInfo(k.age);
+      if (k.atSchool === state.scene) {
+        slot++;
+        items.push({ y: 290, draw: () => drawCharacter3D(180 + (slot % 4) * 110, 290, k.name, k.age, k.hair, k.shirt, st.scale, '공부 중 📖', k.face || 'round', k.expr || 'smile') });
+      } else if (!k.atSchool) {
+        slot++;
+        items.push({ y: state.playerY + 15, draw: () => drawCharacter3D(state.playerX + 36 + (slot % 3) * 26, state.playerY + 15, k.name, k.age, k.hair, k.shirt, st.scale, '', k.face || 'round', k.expr || 'smile') });
+      }
+    });
+
+    items.sort((a, b) => a.y - b.y);
+    items.forEach(it => it.draw());
+    ctx.restore();
+  }
+}
+
+function loop() {
+  try { tick(); } catch (e) { console.error(e); }
+  try { render(); } catch (e) { console.error(e); }
+  requestAnimationFrame(loop);
+}
+
+updateHUD();
+showToast('3D 캐릭터·얼굴바꾸기·날씨·밤시야·열사병·진짜병원까지 업그레이드 완료!');
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

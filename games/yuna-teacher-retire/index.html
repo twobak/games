@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>선생님 방해하기! 은퇴 작전</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #fef3c7;
+      font-family: 'Jua', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    #app {
+      display: flex; flex-direction: column; width: 100%; height: 100%;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .hud {
+      background: linear-gradient(135deg, #f59e0b, #ef4444);
+      color: #fff; padding: 8px 12px 10px;
+      box-shadow: 0 4px 14px rgba(239, 68, 68, 0.25);
+      flex-shrink: 0;
+    }
+    .hud-top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; margin-bottom: 7px; flex-wrap: wrap;
+    }
+    .pill {
+      background: rgba(255,255,255,0.22); border-radius: 999px;
+      padding: 4px 9px; font-size: 12px; font-weight: 800;
+      display: flex; align-items: center; gap: 3px;
+    }
+    .rage-wrap {
+      background: rgba(0,0,0,0.25); border-radius: 999px;
+      height: 22px; position: relative; overflow: hidden;
+      border: 2px solid rgba(255,255,255,0.7);
+    }
+    .rage-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, #fde047, #fb923c, #dc2626);
+      transition: width 0.15s ease-out;
+    }
+    .rage-text {
+      position: absolute; inset: 0;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px; font-weight: 900; color: #fff;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    }
+    .stage {
+      flex: 1; position: relative; min-height: 0;
+      background: #fef9c3;
+      display: flex; flex-direction: column; justify-content: space-between;
+      padding: 8px 12px; overflow: hidden;
+    }
+    .teacher-zone {
+      background: #14532d; border: 5px solid #92400e; border-radius: 16px;
+      padding: 8px 10px; color: #fff; text-align: center;
+      box-shadow: 0 6px 14px rgba(0,0,0,0.18);
+    }
+    .teacher-status {
+      display: inline-block; padding: 3px 10px; border-radius: 999px;
+      font-size: 12px; font-weight: 900; margin-bottom: 4px;
+    }
+    .teacher-status.safe { background: #22c55e; color: #fff; }
+    .teacher-status.warn { background: #f59e0b; color: #fff; animation: pulse 0.4s infinite alternate; }
+    .teacher-status.look { background: #dc2626; color: #fff; animation: shake 0.25s infinite; }
+    @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+    @keyframes shake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+
+    .teacher-face { font-size: 40px; line-height: 1.1; }
+    .teacher-speech {
+      background: #fff; color: #1f2937; border-radius: 12px;
+      padding: 4px 10px; font-size: 12px; font-weight: 800;
+      display: inline-block; margin-top: 4px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+
+    .classroom {
+      flex: 1; display: grid; grid-template-columns: repeat(5, 1fr);
+      gap: 4px; margin: 6px 0; align-content: center;
+    }
+    .desk {
+      background: #fff; border-radius: 9px; padding: 3px 2px;
+      border: 2px solid #fcd34d; box-shadow: 0 2px 4px rgba(0,0,0,0.06);
+      display: flex; flex-direction: column; align-items: center; text-align: center;
+      position: relative;
+    }
+    .desk.me { border-color: #ec4899; background: #fdf2f8; box-shadow: 0 0 0 2px #f472b6; }
+    .desk.busted { border-color: #ef4444; background: #fee2e2; }
+    .desk-avatar { font-size: 16px; line-height: 1.1; }
+    .desk-name { font-size: 9px; font-weight: 900; color: #1f2937; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+    .desk-score { font-size: 8px; font-weight: 800; color: #ea580c; }
+    .desk-bubble {
+      position: absolute; top: -12px; left: 50%; transform: translateX(-50%) translateY(4px);
+      background: #fff; border: 1.5px solid #fb7185; border-radius: 999px;
+      padding: 1px 6px; font-size: 9px; font-weight: 900; color: #be185d;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+      opacity: 0; transition: all 0.16s;
+      pointer-events: none; white-space: nowrap; z-index: 10;
+    }
+    .desk-bubble.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    .coin-bar {
+      display: flex; gap: 8px; margin-bottom: 7px; flex-shrink: 0;
+    }
+    .coin-btn {
+      flex: 1; border: none; border-radius: 14px; padding: 9px 10px;
+      background: linear-gradient(135deg, #fbbf24, #d97706); color: #fff;
+      font-family: inherit; font-size: 13px; font-weight: 900;
+      box-shadow: 0 3px 0 #92400e; cursor: pointer;
+    }
+    .coin-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #92400e; }
+
+    .actions {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 7px; flex-shrink: 0;
+    }
+    .act-btn {
+      border: none; border-radius: 14px; padding: 8px 4px;
+      font-family: inherit; font-weight: 900; color: #fff;
+      box-shadow: 0 4px 0 rgba(0,0,0,0.2);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      cursor: pointer; transition: transform 0.08s;
+    }
+    .act-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(0,0,0,0.2); }
+    .act-btn:disabled { opacity: 0.45; filter: grayscale(0.5); }
+    .act-btn .em { font-size: 22px; }
+    .act-btn .lb { font-size: 11px; }
+    .act-btn .pw { font-size: 10px; opacity: 0.95; }
+    .c1 { background: #ec4899; }
+    .c2 { background: #8b5cf6; }
+    .c3 { background: #f97316; }
+    .c4 { background: #10b981; }
+    .c5 { background: #3b82f6; }
+    .c6 { background: #ef4444; }
+
+    .modal-back {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.58);
+      display: none; align-items: center; justify-content: center;
+      padding: 16px; z-index: 40;
+    }
+    .modal-back.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 24px; width: 100%; max-width: 390px;
+      max-height: 88vh; overflow-y: auto;
+      padding: 18px; text-align: center; box-shadow: 0 18px 40px rgba(0,0,0,0.3);
+    }
+    .modal h2 { margin: 0 0 6px; font-size: 21px; color: #dc2626; }
+    .modal p { margin: 4px 0; font-size: 13px; color: #374151; font-weight: 700; }
+
+    .teacher-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px;
+      margin: 12px 0;
+    }
+    .t-card {
+      border: 3px solid #e5e7eb; border-radius: 16px; padding: 10px 8px;
+      background: #f9fafb; cursor: pointer; text-align: center;
+    }
+    .t-card.selected { border-color: #ec4899; background: #fdf2f8; }
+    .t-card .te { font-size: 30px; }
+    .t-card .tn { font-size: 13px; font-weight: 900; color: #1f2937; margin-top: 2px; }
+    .t-card .td { font-size: 11px; font-weight: 700; color: #6b7280; }
+
+    .rank-list {
+      margin: 10px 0; background: #fef3c7; border-radius: 14px; padding: 10px;
+      text-align: left; font-size: 13px; font-weight: 800; color: #78350f;
+    }
+    .rank-row { display: flex; justify-content: space-between; padding: 3px 0; }
+    .start-btn {
+      width: 100%; border: none; border-radius: 16px; padding: 12px;
+      background: linear-gradient(135deg, #ec4899, #f97316); color: #fff;
+      font-family: inherit; font-size: 16px; font-weight: 900;
+      box-shadow: 0 4px 0 #be185d; cursor: pointer; margin-top: 6px;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="hud">
+    <div class="hud-top">
+      <div class="pill">⏱️ <span id="timer-txt">0.0초</span></div>
+      <div class="pill">🪙 <span id="coin-txt">10</span></div>
+      <div class="pill">❌ Strike <span id="strike-txt">0/2</span></div>
+      <div class="pill">🏆 <span id="best-txt">--</span></div>
+    </div>
+    <div class="rage-wrap">
+      <div class="rage-fill" id="rage-fill"></div>
+      <div class="rage-text" id="rage-text">선생님 분노 게이지: 0%</div>
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="teacher-zone">
+      <div class="teacher-status safe" id="teacher-status">📝 칠판 보는 중! 지금 장난쳐!</div>
+      <div class="teacher-face" id="teacher-face">👨‍🏫</div>
+      <div class="teacher-speech" id="teacher-speech">"자, 오늘은 수학 공부 시간이에요~ 쉬는 시간 없어요!"</div>
+    </div>
+
+    <div class="classroom" id="classroom"></div>
+
+    <div class="coin-bar">
+      <button class="coin-btn" id="earn-coin-btn">📖 칠판 보는 척하기 (+4 🪙)</button>
+    </div>
+
+    <div class="actions">
+      <button class="act-btn c1" data-act="chat"><span class="em">🗣️</span><span class="lb">떠들기</span><span class="pw">무료 · 분노+4%</span></button>
+      <button class="act-btn c2" data-act="sing"><span class="em">🎤</span><span class="lb">노래 부르기</span><span class="pw">🪙5 · 분노+8%</span></button>
+      <button class="act-btn c3" data-act="snack"><span class="em">🍪</span><span class="lb">과자 먹기</span><span class="pw">🪙8 · 분노+10%</span></button>
+      <button class="act-btn c4" data-act="plane"><span class="em">✈️</span><span class="lb">종이비행기</span><span class="pw">🪙10 · 분노+13%</span></button>
+      <button class="act-btn c5" data-act="dance"><span class="em">💃</span><span class="lb">몰래 춤추기</span><span class="pw">🪙14 · 분노+16%</span></button>
+      <button class="act-btn c6" data-act="prank"><span class="em">🐸</span><span class="lb">개구리 장난</span><span class="pw">🪙20 · 분노+22%</span></button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-back open" id="end-modal">
+  <div class="modal">
+    <div style="font-size:44px;" id="modal-emoji">🏫</div>
+    <h2 id="modal-title">선생님 은퇴 작전!</h2>
+    <p id="modal-desc">선생님을 고르고 코인을 모아 장난을 쳐 봐!<br>🔊 소리가 나니까 볼륨 켜 봐! Strike 2번이면 교장실행!</p>
+    <div class="teacher-grid" id="teacher-grid"></div>
+    <div class="rank-list" id="rank-list" style="display:none;"></div>
+    <button class="start-btn" id="start-btn">🔥 수업 시작 & 방해하기!</button>
+  </div>
+</div>
+
+<script>
+// --- Real Sound Engine (works on iPhone via generated WAV <audio> + speechSynthesis) ---
+function makeWavUrl(freq, durSec, mode) {
+  const sr = 8000;
+  const len = Math.floor(sr * durSec);
+  const buf = new ArrayBuffer(44 + len);
+  const v = new DataView(buf);
+  const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  ws(0, 'RIFF'); v.setUint32(4, 36 + len, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true);
+  ws(36, 'data'); v.setUint32(40, len, true);
+  for (let i = 0; i < len; i++) {
+    const t = i / sr;
+    let f = freq;
+    if (mode === 'up') f = freq + t * 500;
+    else if (mode === 'down') f = Math.max(120, freq - t * 450);
+    else if (mode === 'alarm') f = (Math.floor(t * 10) % 2 === 0) ? freq : freq * 0.72;
+    const env = Math.max(0, 1 - t / durSec);
+    const val = Math.sin(2 * Math.PI * f * t) * env;
+    v.setUint8(44 + i, Math.max(0, Math.min(255, Math.floor(128 + val * 110))));
+  }
+  const bytes = new Uint8Array(buf);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return 'data:audio/wav;base64,' + btoa(bin);
+}
+
+const SOUNDS = {
+  prank: makeWavUrl(520, 0.14, 'up'),
+  coin: makeWavUrl(880, 0.12, 'up'),
+  warn: makeWavUrl(660, 0.16, 'flat'),
+  busted: makeWavUrl(380, 0.45, 'alarm'),
+  win: makeWavUrl(620, 0.5, 'up'),
+  fail: makeWavUrl(320, 0.55, 'down')
+};
+
+function playSound(key, speakText) {
+  try {
+    const a = new Audio(SOUNDS[key]);
+    a.volume = 0.9;
+    a.play().catch(() => {});
+  } catch (e) {}
+  if (speakText && 'speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(speakText);
+      u.lang = 'ko-KR';
+      u.rate = 1.15;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+}
+
+const TEACHERS = [
+  { id: 'math', emoji: '👨‍🏫', name: '김선생님 (수학)', desc: '보통 속도 · 표준', safeDur: 2.8, lookDur: 1.7, rageMul: 1.0, line: '"자, 수학 시간이에요! 떠들지 마세요!"' },
+  { id: 'eng',  emoji: '👩‍🏫', name: '이선생님 (영어)', desc: '눈치가 아주 빠름!', safeDur: 2.0, lookDur: 2.1, rageMul: 1.15, line: '"Quiet please! 영어 단어 외워요!"' },
+  { id: 'sci',  emoji: '👴', name: '박선생님 (과학)', desc: '화나면 게이지 쑥!', safeDur: 2.5, lookDur: 1.8, rageMul: 1.3, line: '"실험 집중! 장난치면 안 돼요!"' },
+  { id: 'art',  emoji: '👩‍🎨', name: '최선생님 (미술)', desc: '느긋하지만 무서움', safeDur: 3.3, lookDur: 1.5, rageMul: 0.9, line: '"조용히 그림 그려 볼까요~"' }
+];
+
+const BEST_KEY = 'yuna_teacher_prank_best_v2';
+let bestTime = parseFloat(localStorage.getItem(BEST_KEY) || '0');
+let selectedTeacherIdx = 0;
+
+const FRIEND_NAMES = [
+  '민준','서연','지호','수아','도윤','하은','예준','지우','시우','채원',
+  '주원','지유','건우','소율','현우','다은','우진','윤서','선우','민서',
+  '연우','하윤','유준','서윤','정우','수빈','태양','나연','은우'
+];
+const FRIEND_AVATARS = ['👦','👧🏻','🧑','👧','👦🏻','👧🏽','🧑🏻','👧🏼'];
+const PLAYERS = [
+  { id: 'me', name: '윤아(나)', avatar: '👑', isMe: true, score: 0, bubble: '', timer: 0 },
+  ...FRIEND_NAMES.map((n, i) => ({
+    id: 'p' + (i + 1), name: n, avatar: FRIEND_AVATARS[i % FRIEND_AVATARS.length], isMe: false, score: 0, bubble: '', timer: 0
+  }))
+];
+
+const PRANK_TEXTS = {
+  chat: ['수군수군 🗣️', '야 저거 봐 ㅋㅋ', '심심해!!'],
+  sing: ['랄랄라~ 🎤', '아기상어 뚜루루~', '노래자랑! 🎶'],
+  snack: ['바삭바삭 🍪', '감자칩 꿀맛!', '몰래 냠냠 😋'],
+  plane: ['슈우웅~ ✈️', '비행기 발사!', '날아라! 🛫'],
+  dance: ['둠칫둠칫 💃', '로블록스 댄스!', '신난다~ 🕺'],
+  prank: ['개굴개굴 🐸', '선생님 놀랐지?', '장난 성공! 😜']
+};
+
+const PRANKS = {
+  chat:  { cost: 0,  power: 4 },
+  sing:  { cost: 5,  power: 8 },
+  snack: { cost: 8,  power: 10 },
+  plane: { cost: 10, power: 13 },
+  dance: { cost: 14, power: 16 },
+  prank: { cost: 20, power: 22 }
+};
+
+let running = false;
+let rage = 0;
+let coins = 10;
+let elapsed = 0;
+let strikes = 0;
+let teacherMode = 'safe';
+let modeTimer = 2.8;
+let stunTimer = 0;
+let npcTimer = 1.0;
+
+function renderTeacherGrid() {
+  const g = document.getElementById('teacher-grid');
+  g.innerHTML = '';
+  TEACHERS.forEach((t, idx) => {
+    const c = document.createElement('div');
+    c.className = 't-card' + (idx === selectedTeacherIdx ? ' selected' : '');
+    c.innerHTML = `<div class="te">${t.emoji}</div><div class="tn">${t.name}</div><div class="td">${t.desc}</div>`;
+    c.onclick = () => { selectedTeacherIdx = idx; playSound('coin'); renderTeacherGrid(); };
+    g.appendChild(c);
+  });
+}
+
+function renderClassroom() {
+  const box = document.getElementById('classroom');
+  box.innerHTML = '';
+  PLAYERS.forEach(p => {
+    const d = document.createElement('div');
+    d.className = 'desk' + (p.isMe ? ' me' : '') + (p.isMe && stunTimer > 0 ? ' busted' : '');
+    d.id = 'desk-' + p.id;
+    d.innerHTML = `
+      <div class="desk-bubble ${p.timer > 0 ? 'show' : ''}" id="bub-${p.id}">${p.bubble}</div>
+      <div class="desk-avatar">${p.avatar}</div>
+      <div class="desk-name">${p.name}</div>
+      <div class="desk-score" id="sc-${p.id}">방해 ${p.score}점</div>
+    `;
+    box.appendChild(d);
+  });
+}
+
+function updateHUD() {
+  const t = TEACHERS[selectedTeacherIdx];
+  document.getElementById('timer-txt').textContent = elapsed.toFixed(1) + '초';
+  document.getElementById('coin-txt').textContent = coins;
+  document.getElementById('strike-txt').textContent = `${strikes}/2`;
+  document.getElementById('best-txt').textContent = bestTime > 0 ? bestTime.toFixed(1) + '초' : '--';
+  const pct = Math.min(100, Math.round(rage));
+  document.getElementById('rage-fill').style.width = pct + '%';
+  document.getElementById('rage-text').textContent = `선생님 분노 게이지: ${pct}%`;
+
+  const st = document.getElementById('teacher-status');
+  const face = document.getElementById('teacher-face');
+  const sp = document.getElementById('teacher-speech');
+
+  if (teacherMode === 'safe') {
+    st.className = 'teacher-status safe';
+    st.textContent = '📝 칠판 보는 중! 지금 장난쳐!';
+    face.textContent = rage >= 70 ? '😠' : rage >= 40 ? '😒' : t.emoji;
+  } else if (teacherMode === 'warn') {
+    st.className = 'teacher-status warn';
+    st.textContent = '⚠️ 어?! 뒤돌아보려 한다! 조심!';
+    face.textContent = '🤨';
+    sp.textContent = '"누구야?! 지금 누가 떠들었어?!"';
+  } else {
+    st.className = 'teacher-status look';
+    st.textContent = '👀 선생님 감시 중! 움직이지 마!';
+    face.textContent = '😡';
+    sp.textContent = '"다 지켜보고 있다! 조용히 해!!"';
+  }
+
+  document.querySelectorAll('.act-btn').forEach(btn => {
+    const pk = PRANKS[btn.dataset.act];
+    btn.disabled = !running || stunTimer > 0 || coins < pk.cost;
+  });
+  document.getElementById('earn-coin-btn').disabled = !running || stunTimer > 0;
+}
+
+function showBubble(p, text) {
+  p.bubble = text;
+  p.timer = 1.1;
+  const el = document.getElementById('bub-' + p.id);
+  if (el) { el.textContent = text; el.classList.add('show'); }
+  const sc = document.getElementById('sc-' + p.id);
+  if (sc) sc.textContent = `방해 ${p.score}점`;
+}
+
+function doPrank(act) {
+  if (!running || stunTimer > 0) return;
+  const me = PLAYERS[0];
+  const pk = PRANKS[act];
+  if (coins < pk.cost) return;
+
+  if (teacherMode === 'look') {
+    strikes += 1;
+    playSound('busted', strikes >= 2 ? '스트라이크! 교장실로 가!' : '걸렸다! 조용히 해!');
+    showBubble(me, `으악 Strike ${strikes}/2!! 🔊`);
+    if (strikes >= 2) {
+      failToPrincipal();
+      return;
+    }
+    stunTimer = 2.0;
+    updateHUD();
+    return;
+  }
+
+  coins -= pk.cost;
+  const t = TEACHERS[selectedTeacherIdx];
+  const pwr = Math.round(pk.power * t.rageMul);
+  rage = Math.min(100, rage + pwr);
+  me.score += pwr;
+  playSound('prank');
+  const lines = PRANK_TEXTS[act];
+  showBubble(me, lines[Math.floor(Math.random() * lines.length)]);
+  const speeches = [
+    '"으악! 수업 좀 하자 제발!!"',
+    '"누가 자꾸 과자 먹어?! 🍪"',
+    '"노래 부르지 말라고 했지!!"',
+    '"내 머리가 아파요... 😫"'
+  ];
+  if (teacherMode === 'safe') {
+    document.getElementById('teacher-speech').textContent = speeches[Math.floor(Math.random() * speeches.length)];
+  }
+  if (rage >= 100) finishGame();
+  else updateHUD();
+}
+
+function failToPrincipal() {
+  running = false;
+  playSound('fail', '교장실로 따라와!');
+  document.getElementById('modal-emoji').textContent = '🚨';
+  document.getElementById('modal-title').textContent = 'Strike 2번! 교장실행!!';
+  document.getElementById('modal-desc').innerHTML = `선생님한테 2번 딱 걸려서 <b>교장실</b>로 끌려갔어!<br>선생님을 바꾸거나 다시 도전해 봐!`;
+  document.getElementById('rank-list').style.display = 'none';
+  document.getElementById('teacher-grid').style.display = 'grid';
+  renderTeacherGrid();
+  document.getElementById('start-btn').textContent = '🔄 다시 도전하기!';
+  document.getElementById('end-modal').classList.add('open');
+  updateHUD();
+}
+
+function finishGame() {
+  running = false;
+  playSound('win', '그만둘래요! 은퇴할래요!');
+  const finalTime = elapsed;
+  let isNewBest = false;
+  if (bestTime === 0 || finalTime < bestTime) {
+    bestTime = finalTime;
+    localStorage.setItem(BEST_KEY, bestTime.toFixed(2));
+    isNewBest = true;
+  }
+  const t = TEACHERS[selectedTeacherIdx];
+  document.getElementById('modal-emoji').textContent = '🎉';
+  document.getElementById('modal-title').textContent = `${t.name} 은퇴 성공!!`;
+  document.getElementById('modal-desc').innerHTML = `<b>${finalTime.toFixed(1)}초</b> 만에 선생님이 가방을 싸서 나가셨어!${isNewBest ? '<br>🏆 신기록 달성!!' : ''}`;
+  const sorted = [...PLAYERS].sort((a, b) => b.score - a.score);
+  const myRank = sorted.findIndex(p => p.isMe) + 1;
+  const rl = document.getElementById('rank-list');
+  rl.style.display = 'block';
+  rl.innerHTML = `<div style="margin-bottom:4px;">🏅 30명 중 장난꾼 TOP 5 (내 순위: ${myRank}위!)</div>` +
+    sorted.slice(0, 5).map((p, i) => `<div class="rank-row"><span>${i + 1}위 ${p.avatar} ${p.name}</span><span>${p.score}점</span></div>`).join('');
+  document.getElementById('teacher-grid').style.display = 'grid';
+  renderTeacherGrid();
+  document.getElementById('start-btn').textContent = '🔄 다른 선생님도 도전!';
+  document.getElementById('end-modal').classList.add('open');
+  updateHUD();
+}
+
+function startGame() {
+  const t = TEACHERS[selectedTeacherIdx];
+  rage = 0; elapsed = 0; stunTimer = 0; strikes = 0; coins = 10;
+  teacherMode = 'safe'; modeTimer = t.safeDur; npcTimer = 0.9;
+  PLAYERS.forEach(p => { p.score = 0; p.bubble = ''; p.timer = 0; });
+  renderClassroom();
+  running = true;
+  playSound('coin');
+  document.getElementById('end-modal').classList.remove('open');
+  document.getElementById('teacher-speech').textContent = t.line;
+  updateHUD();
+}
+
+document.getElementById('earn-coin-btn').addEventListener('click', () => {
+  if (!running || stunTimer > 0) return;
+  coins += 4;
+  playSound('coin');
+  showBubble(PLAYERS[0], '열심히 공부 중~ +4🪙');
+  updateHUD();
+});
+document.querySelectorAll('.act-btn').forEach(btn => {
+  btn.addEventListener('click', () => doPrank(btn.dataset.act));
+});
+document.getElementById('start-btn').addEventListener('click', startGame);
+
+let lastT = Date.now();
+function loop() {
+  const now = Date.now();
+  const dt = Math.min(0.1, (now - lastT) / 1000);
+  lastT = now;
+
+  if (running) {
+    const t = TEACHERS[selectedTeacherIdx];
+    elapsed += dt;
+    if (stunTimer > 0) stunTimer = Math.max(0, stunTimer - dt);
+
+    modeTimer -= dt;
+    if (modeTimer <= 0) {
+      if (teacherMode === 'safe') {
+        teacherMode = 'warn'; modeTimer = 0.85;
+        playSound('warn');
+      } else if (teacherMode === 'warn') {
+        teacherMode = 'look'; modeTimer = t.lookDur + Math.random() * 0.6;
+      } else {
+        teacherMode = 'safe'; modeTimer = t.safeDur + Math.random() * 1.0;
+      }
+    }
+
+    npcTimer -= dt;
+    if (npcTimer <= 0) {
+      npcTimer = 0.45 + Math.random() * 0.45;
+      if (teacherMode === 'safe') {
+        const npcs = PLAYERS.filter(p => !p.isMe);
+        const pick = npcs[Math.floor(Math.random() * npcs.length)];
+        const keys = Object.keys(PRANK_TEXTS);
+        const ak = keys[Math.floor(Math.random() * keys.length)];
+        const pw = 1 + Math.floor(Math.random() * 2);
+        pick.score += pw;
+        rage = Math.min(100, rage + pw * 0.45);
+        const lines = PRANK_TEXTS[ak];
+        showBubble(pick, lines[Math.floor(Math.random() * lines.length)]);
+        if (rage >= 100) { finishGame(); return requestAnimationFrame(loop); }
+      }
+    }
+
+    PLAYERS.forEach(p => {
+      if (p.timer > 0) {
+        p.timer -= dt;
+        if (p.timer <= 0) {
+          const el = document.getElementById('bub-' + p.id);
+          if (el) el.classList.remove('show');
+        }
+      }
+    });
+    updateHUD();
+  }
+  requestAnimationFrame(loop);
+}
+
+renderTeacherGrid();
+renderClassroom();
+updateHUD();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

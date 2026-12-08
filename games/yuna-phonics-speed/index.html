@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>금요일 파닉스 스피드 게임</title>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #eff6ff;
+      font-family: 'Jua', 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    #app {
+      display: flex; flex-direction: column; width: 100%; height: 100%;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    .hud {
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      color: #fff; padding: 10px 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      box-shadow: 0 4px 12px rgba(59, 130, 246, 0.25); flex-shrink: 0;
+    }
+    .pill {
+      background: rgba(255,255,255,0.22); border-radius: 999px;
+      padding: 5px 10px; font-size: 12px; font-weight: 800;
+    }
+    .main {
+      flex: 1; display: flex; flex-direction: column; justify-content: space-between;
+      padding: 10px 12px; min-height: 0;
+    }
+    .scoreboard {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    }
+    .sc-card {
+      background: #fff; border-radius: 14px; padding: 6px 4px; text-align: center;
+      border: 2px solid #dbeafe; box-shadow: 0 2px 6px rgba(0,0,0,0.06);
+      transition: transform 0.12s;
+    }
+    .sc-card.me { border-color: #ec4899; background: #fdf2f8; }
+    .sc-card.called { border-color: #f59e0b; background: #fef3c7; transform: scale(1.06); }
+    .sc-card .av { font-size: 20px; }
+    .sc-card .nm { font-size: 10px; font-weight: 900; color: #1f2937; }
+    .sc-card .pt { font-size: 12px; font-weight: 900; color: #2563eb; }
+
+    .board {
+      flex: 1; margin: 10px 0; background: #14532d; border: 6px solid #92400e;
+      border-radius: 22px; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; padding: 14px;
+      color: #fff; position: relative; box-shadow: 0 8px 20px rgba(0,0,0,0.18);
+    }
+    .timer-bar {
+      position: absolute; top: 10px; left: 14px; right: 14px;
+      height: 10px; background: rgba(255,255,255,0.2); border-radius: 999px; overflow: hidden;
+    }
+    .timer-fill {
+      height: 100%; width: 100%; background: #fde047;
+      transition: width 0.08s linear;
+    }
+    .teacher-call {
+      background: rgba(255,255,255,0.15); border-radius: 999px;
+      padding: 4px 12px; font-size: 13px; font-weight: 900; color: #fde047;
+      margin-bottom: 6px;
+    }
+    .flash-pic { font-size: 84px; line-height: 1.1; transition: transform 0.15s, opacity 0.15s; }
+    .flash-pic.hidden { opacity: 0.05; transform: scale(0.7); }
+    .board-hint {
+      margin-top: 8px; font-size: 14px; font-weight: 800; color: #fef08a;
+      text-align: center;
+    }
+
+    .raise-btn {
+      width: 100%; border: none; border-radius: 18px; padding: 16px;
+      background: linear-gradient(135deg, #f59e0b, #ec4899); color: #fff;
+      font-family: inherit; font-size: 20px; font-weight: 900;
+      box-shadow: 0 5px 0 #be185d; cursor: pointer;
+    }
+    .raise-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 #be185d; }
+
+    .type-box {
+      display: none; gap: 8px; flex-shrink: 0;
+    }
+    .type-box.show { display: flex; }
+    .ans-input {
+      flex: 1; border: 3px solid #3b82f6; border-radius: 16px;
+      padding: 12px 14px; font-family: inherit; font-size: 18px; font-weight: 900;
+      outline: none; background: #fff; color: #1e3a8a;
+    }
+    .ans-submit {
+      border: none; border-radius: 16px; padding: 0 18px;
+      background: #22c55e; color: #fff; font-family: inherit;
+      font-size: 16px; font-weight: 900; box-shadow: 0 4px 0 #15803d; cursor: pointer;
+    }
+
+    .modal-back {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: none; align-items: center; justify-content: center; padding: 18px; z-index: 40;
+    }
+    .modal-back.open { display: flex; }
+    .modal {
+      background: #fff; border-radius: 24px; width: 100%; max-width: 380px;
+      padding: 20px; text-align: center; box-shadow: 0 18px 40px rgba(0,0,0,0.3);
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 22px; color: #2563eb; }
+    .modal p { margin: 4px 0; font-size: 14px; color: #374151; font-weight: 700; }
+    .rank-list {
+      margin: 12px 0; background: #eff6ff; border-radius: 14px; padding: 10px;
+      text-align: left; font-size: 14px; font-weight: 800; color: #1e3a8a;
+    }
+    .rank-row { display: flex; justify-content: space-between; padding: 4px 0; }
+    .start-btn {
+      width: 100%; border: none; border-radius: 16px; padding: 13px;
+      background: linear-gradient(135deg, #3b82f6, #ec4899); color: #fff;
+      font-family: inherit; font-size: 16px; font-weight: 900;
+      box-shadow: 0 4px 0 #be185d; cursor: pointer; margin-top: 8px;
+    }
+  </style>
+</head>
+<body>
+<div id="app">
+  <div class="hud">
+    <div class="pill">🔤 Phonics (고급방)</div>
+    <div class="pill">라운드 <span id="round-txt">1/10</span></div>
+    <div class="pill">🏆 최고 <span id="best-txt">0점</span></div>
+  </div>
+
+  <div class="main">
+    <div class="scoreboard" id="scoreboard"></div>
+
+    <div class="board">
+      <div class="timer-bar"><div class="timer-fill" id="timer-fill"></div></div>
+      <div class="teacher-call" id="teacher-call">👨‍🏫 선생님이 그림을 보여주고 있어요!</div>
+      <div class="flash-pic" id="flash-pic">🐱</div>
+      <div class="board-hint" id="board-hint">그림을 보고 얼른 손들어 봐! (보기 없음!)</div>
+    </div>
+
+    <div id="raise-wrap" style="flex-shrink:0;">
+      <button class="raise-btn" id="raise-btn">✋ 손들기! (누르면 그림이 사라져요)</button>
+    </div>
+    <form class="type-box" id="type-form">
+      <input class="ans-input" id="ans-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="none" spellcheck="false" placeholder="영어 단어를 직접 써 봐!" />
+      <button class="ans-submit" type="submit">말하기!</button>
+    </form>
+  </div>
+</div>
+
+<div class="modal-back open" id="modal">
+  <div class="modal">
+    <div style="font-size:48px;" id="m-emoji">🔤</div>
+    <h2 id="m-title">금요일 파닉스 (고급반)</h2>
+    <p id="m-desc">보기 없이 <b>직접 영어로</b> 맞히는 진짜 학교 게임!<br>✋ 손들면 그림이 사라지고 선생님이 이름을 불러 줘!<br>🔥 다른 친구들도 고급 레벨이라 엄청 빨라!</p>
+    <div class="rank-list" id="rank-list" style="display:none;"></div>
+    <button class="start-btn" id="start-btn">✋ 수업 시작!</button>
+  </div>
+</div>
+
+<script>
+const WORDS = [
+  { w: 'cat',  e: '🐱' }, { w: 'dog',  e: '🐶' }, { w: 'sun',  e: '☀️' },
+  { w: 'bus',  e: '🚌' }, { w: 'pig',  e: '🐷' }, { w: 'fish', e: '🐟' },
+  { w: 'ship', e: '🚢' }, { w: 'cake', e: '🍰' }, { w: 'bike', e: '🚲' },
+  { w: 'tree', e: '🌳' }, { w: 'star', e: '⭐' }, { w: 'book', e: '📖' },
+  { w: 'duck', e: '🦆' }, { w: 'frog', e: '🐸' }, { w: 'rain', e: '🌧️' },
+  { w: 'bear', e: '🐻' }, { w: 'hat',  e: '👒' }, { w: 'apple', e: '🍎' }
+];
+
+const BEST_KEY = 'yuna_phonics_friday_pro_best';
+let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+
+const PLAYERS = [
+  { id: 'me', name: '윤아', avatar: '👧', isMe: true, score: 0 },
+  { id: 'p1', name: '민준(고급)', avatar: '👦', isMe: false, score: 0 },
+  { id: 'p2', name: '서연(고급)', avatar: '👧🏻', isMe: false, score: 0 },
+  { id: 'p3', name: '지호(고급)', avatar: '🧑', isMe: false, score: 0 }
+];
+
+let deck = [];
+let roundIdx = 0;
+let roundActive = false;
+let roundPhase = 'show'; // show | answer | done
+let timeLeft = 4.0;
+let roundDur = 4.0;
+let npcRaiseAt = 1.2;
+let curWord = null;
+let calledId = null;
+
+function speakText(txt) {
+  if ('speechSynthesis' in window) {
+    try {
+      window.speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(txt);
+      u.lang = 'en-US';
+      u.rate = 1.0;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+}
+
+function renderScores() {
+  const sb = document.getElementById('scoreboard');
+  sb.innerHTML = '';
+  PLAYERS.forEach(p => {
+    const c = document.createElement('div');
+    c.className = 'sc-card' + (p.isMe ? ' me' : '') + (calledId === p.id ? ' called' : '');
+    c.innerHTML = `<div class="av">${p.avatar}</div><div class="nm">${p.name}</div><div class="pt">${p.score}점</div>`;
+    sb.appendChild(c);
+  });
+  document.getElementById('round-txt').textContent = `${Math.min(10, roundIdx + 1)}/10`;
+  document.getElementById('best-txt').textContent = `${bestScore}점`;
+}
+
+function nextRound() {
+  if (roundIdx >= 10) return finishGame();
+  curWord = deck[roundIdx];
+  roundDur = 4.0;
+  timeLeft = roundDur;
+  // Advanced players raise hands very fast: 0.75s ~ 1.45s!
+  npcRaiseAt = 0.75 + Math.random() * 0.70;
+  roundActive = true;
+  roundPhase = 'show';
+  calledId = null;
+
+  const pic = document.getElementById('flash-pic');
+  pic.textContent = curWord.e;
+  pic.classList.remove('hidden');
+  document.getElementById('teacher-call').textContent = '👨‍🏫 선생님이 그림을 보여주고 있어요!';
+  document.getElementById('board-hint').textContent = '알겠으면 친구들보다 빨리 ✋ 손들어 봐!';
+  document.getElementById('raise-wrap').style.display = 'block';
+  document.getElementById('type-form').classList.remove('show');
+  document.getElementById('ans-input').value = '';
+  renderScores();
+}
+
+document.getElementById('raise-btn').addEventListener('click', () => {
+  if (!roundActive || roundPhase !== 'show') return;
+  // Teacher calls Yuna's name! (85% chance Yuna gets picked if she raised hand first, 15% a fast classmate also raised)
+  roundPhase = 'answer';
+  timeLeft = 6.0;
+  roundDur = 6.0;
+  calledId = 'me';
+  document.getElementById('flash-pic').classList.add('hidden');
+  document.getElementById('raise-wrap').style.display = 'none';
+  document.getElementById('teacher-call').textContent = '👨‍🏫 "Yuna! 윤아가 말해 보세요!"';
+  document.getElementById('board-hint').textContent = '그림이 사라졌어! 방금 본 영어 단어를 직접 써 봐!';
+  document.getElementById('type-form').classList.add('show');
+  speakText('Yuna!');
+  renderScores();
+  setTimeout(() => document.getElementById('ans-input').focus(), 60);
+});
+
+document.getElementById('type-form').addEventListener('submit', e => {
+  e.preventDefault();
+  if (!roundActive || roundPhase !== 'answer' || calledId !== 'me') return;
+  const guess = document.getElementById('ans-input').value.trim().toLowerCase();
+  if (!guess) return;
+
+  roundActive = false;
+  roundPhase = 'done';
+  document.getElementById('flash-pic').classList.remove('hidden');
+  document.getElementById('type-form').classList.remove('show');
+
+  if (guess === curWord.w) {
+    PLAYERS[0].score += 10;
+    document.getElementById('teacher-call').textContent = `👨‍🏫 "Correct! '${curWord.w}' +10점!"`;
+    document.getElementById('board-hint').textContent = '🎉 정답이야!!';
+    speakText(curWord.w);
+  } else {
+    PLAYERS[0].score = Math.max(0, PLAYERS[0].score - 5);
+    document.getElementById('teacher-call').textContent = `👨‍🏫 "Oops! 정답은 '${curWord.w}' (-5점)"`;
+    document.getElementById('board-hint').textContent = `😢 내가 쓴 답: '${guess}'`;
+    speakText(curWord.w);
+  }
+  renderScores();
+  setTimeout(() => { roundIdx++; nextRound(); }, 1250);
+});
+
+function finishGame() {
+  roundActive = false;
+  calledId = null;
+  const myScore = PLAYERS[0].score;
+  let newBest = false;
+  if (myScore > bestScore) {
+    bestScore = myScore;
+    localStorage.setItem(BEST_KEY, String(bestScore));
+    newBest = true;
+  }
+  const sorted = [...PLAYERS].sort((a, b) => b.score - a.score);
+  document.getElementById('m-emoji').textContent = sorted[0].isMe ? '🏆' : '👏';
+  document.getElementById('m-title').textContent = sorted[0].isMe ? '고급반 파닉스 1등!!' : '금요일 파닉스 완료!';
+  document.getElementById('m-desc').innerHTML = `내 점수: <b>${myScore}점</b>${newBest ? '<br>🌟 최고 점수 경신!' : ''}`;
+  const rl = document.getElementById('rank-list');
+  rl.style.display = 'block';
+  rl.innerHTML = sorted.map((p, i) => `<div class="rank-row"><span>${i + 1}위 ${p.avatar} ${p.name}</span><span>${p.score}점</span></div>`).join('');
+  document.getElementById('start-btn').textContent = '🔄 다시 도전하기!';
+  document.getElementById('modal').classList.add('open');
+  renderScores();
+}
+
+function startGame() {
+  deck = [...WORDS].sort(() => Math.random() - 0.5).slice(0, 10);
+  roundIdx = 0;
+  PLAYERS.forEach(p => p.score = 0);
+  document.getElementById('modal').classList.remove('open');
+  nextRound();
+}
+
+document.getElementById('start-btn').addEventListener('click', startGame);
+
+let lastT = Date.now();
+function loop() {
+  const now = Date.now();
+  const dt = Math.min(0.1, (now - lastT) / 1000);
+  lastT = now;
+
+  if (roundActive) {
+    timeLeft -= dt;
+    document.getElementById('timer-fill').style.width = Math.max(0, (timeLeft / roundDur) * 100) + '%';
+
+    if (roundPhase === 'show' && timeLeft <= roundDur - npcRaiseAt) {
+      npcRaiseAt = 999;
+      const npcs = PLAYERS.filter(p => !p.isMe);
+      const who = npcs[Math.floor(Math.random() * npcs.length)];
+      roundActive = false;
+      roundPhase = 'done';
+      calledId = who.id;
+      document.getElementById('flash-pic').classList.add('hidden');
+      document.getElementById('raise-wrap').style.display = 'none';
+      const plainName = who.name.replace('(고급)', '');
+      document.getElementById('teacher-call').textContent = `👨‍🏫 "${plainName}! 말해 보세요!"`;
+      renderScores();
+
+      setTimeout(() => {
+        document.getElementById('flash-pic').classList.remove('hidden');
+        // Advanced NPCs get 88% accuracy!
+        if (Math.random() < 0.88) {
+          who.score += 10;
+          document.getElementById('board-hint').textContent = `✋ ${plainName}: "${curWord.w}!" → 정답 +10점!`;
+          speakText(curWord.w);
+        } else {
+          who.score = Math.max(0, who.score - 5);
+          document.getElementById('board-hint').textContent = `✋ ${plainName}이(가) 틀렸어! (-5점, 정답: ${curWord.w})`;
+          speakText(curWord.w);
+        }
+        renderScores();
+        setTimeout(() => { roundIdx++; nextRound(); }, 1100);
+      }, 750);
+    }
+
+    if (timeLeft <= 0 && roundActive) {
+      roundActive = false;
+      roundPhase = 'done';
+      document.getElementById('flash-pic').classList.remove('hidden');
+      document.getElementById('raise-wrap').style.display = 'none';
+      document.getElementById('type-form').classList.remove('show');
+      if (calledId === 'me') {
+        PLAYERS[0].score = Math.max(0, PLAYERS[0].score - 5);
+        document.getElementById('board-hint').textContent = `⏰ 시간 초과! -5점 (정답: ${curWord.w})`;
+      } else {
+        document.getElementById('board-hint').textContent = `⏰ 시간 초과! 정답은 '${curWord.w}'`;
+      }
+      speakText(curWord.w);
+      renderScores();
+      setTimeout(() => { roundIdx++; nextRound(); }, 1050);
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+renderScores();
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>

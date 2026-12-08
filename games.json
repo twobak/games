@@ -1,3 +1,52 @@
 {
-  "games": []
+  "games": [
+    {
+      "slug": "yunu-gun-arena",
+      "title": "윤우의 건 아레나",
+      "author": "yunu",
+      "emoji": "🔫",
+      "description": "아이패드로 즐기는 전술 슈팅 아레나",
+      "tint": "#dce9ff"
+    },
+    {
+      "slug": "yuna-pet-town",
+      "title": "우리 동네 펫 타운",
+      "author": "yuna",
+      "emoji": "🐾",
+      "description": "마을을 걸으며 펫을 키우는 놀이터",
+      "tint": "#ffe9cf"
+    },
+    {
+      "slug": "yuna-sky-obby",
+      "title": "윤아의 스카이 줄타기 오비",
+      "author": "yuna",
+      "emoji": "🏁",
+      "description": "줄을 잡고 날아 정상까지 오르는 5단계 오비",
+      "tint": "#e2f6dd"
+    },
+    {
+      "slug": "yuna-big-family",
+      "title": "윤아의 우리집 대가족",
+      "author": "yuna",
+      "emoji": "👨‍👩‍👧‍👦",
+      "description": "우리 가족을 돌보며 하루를 사는 생활 게임",
+      "tint": "#ece1ff"
+    },
+    {
+      "slug": "yuna-teacher-retire",
+      "title": "선생님 방해하기! 은퇴 작전",
+      "author": "yuna",
+      "emoji": "🏫",
+      "description": "선생님 몰래 장난쳐서 은퇴시키는 게임",
+      "tint": "#ffe0ea"
+    },
+    {
+      "slug": "yuna-phonics-speed",
+      "title": "금요일 파닉스 스피드 게임",
+      "author": "yuna",
+      "emoji": "🔤",
+      "description": "그림을 보고 영어 단어를 맞히는 파닉스 게임",
+      "tint": "#fff4c9"
+    }
+  ]
 }
