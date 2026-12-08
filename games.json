@@ -6,6 +6,10 @@
       "author": "yunu",
       "emoji": "🔫",
       "description": "아이패드로 즐기는 전술 슈팅 아레나",
+      "title_en": "Yunu's Gun Arena",
+      "description_en": "Tactical shooting arena for iPad",
+      "title_th": "อารีน่ายิงปืนของยูนู",
+      "description_th": "เกมยิงปืนวางแผนสำหรับไอแพด",
       "tint": "#dce9ff"
     },
     {
@@ -14,6 +18,10 @@
       "author": "yuna",
       "emoji": "🐾",
       "description": "마을을 걸으며 펫을 키우는 놀이터",
+      "title_en": "Our Neighborhood Pet Town",
+      "description_en": "Walk around town and raise your pets",
+      "title_th": "เมืองสัตว์เลี้ยงของเรา",
+      "description_th": "เดินเล่นในเมืองและเลี้ยงสัตว์เลี้ยงของเรา",
       "tint": "#ffe9cf"
     },
     {
@@ -22,6 +30,10 @@
       "author": "yuna",
       "emoji": "🏁",
       "description": "줄을 잡고 날아 정상까지 오르는 5단계 오비",
+      "title_en": "Yuna's Sky Rope Obby",
+      "description_en": "A 5-stage obby: grab the rope and fly to the top",
+      "title_th": "อ็อบบี้ไต่เชือกกลางฟ้าของยูนา",
+      "description_th": "อ็อบบี้ 5 ด่าน จับเชือกแล้วบินขึ้นสู่ยอด",
       "tint": "#e2f6dd"
     },
     {
@@ -30,6 +42,10 @@
       "author": "yuna",
       "emoji": "👨‍👩‍👧‍👦",
       "description": "우리 가족을 돌보며 하루를 사는 생활 게임",
+      "title_en": "Yuna's Big Family at Home",
+      "description_en": "A life game: take care of your family all day",
+      "title_th": "ครอบครัวใหญ่ของยูนา",
+      "description_th": "เกมใช้ชีวิต ดูแลครอบครัวของเราไปทั้งวัน",
       "tint": "#ece1ff"
     },
     {
@@ -38,6 +54,10 @@
       "author": "yuna",
       "emoji": "🏫",
       "description": "선생님 몰래 장난쳐서 은퇴시키는 게임",
+      "title_en": "Disturb the Teacher! Retirement Plan",
+      "description_en": "Pull pranks until your teacher retires",
+      "title_th": "กวนคุณครู! แผนเกษียณ",
+      "description_th": "แกล้งคุณครูให้เกษียณก่อนเวลา",
       "tint": "#ffe0ea"
     },
     {
@@ -46,6 +66,10 @@
       "author": "yuna",
       "emoji": "🔤",
       "description": "그림을 보고 영어 단어를 맞히는 파닉스 게임",
+      "title_en": "Friday Phonics Speed Game",
+      "description_en": "Look at the picture and shout the English word",
+      "title_th": "เกมโฟนิกส์ความเร็ววันศุกร์",
+      "description_th": "ดูภาพแล้วตอบคำศัพท์ภาษาอังกฤษให้ไว",
       "tint": "#fff4c9"
     }
   ]
