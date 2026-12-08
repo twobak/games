@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>투박 게임즈 (TwoBak Games)</title>
+<meta name="description" content="윤우·윤아가 만든 HTML 게임 모음">
+<meta name="theme-color" content="#fff6ec">
+<meta name="color-scheme" content="light">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%AE%3C/text%3E%3C/svg%3E">
+<style>
+  :root{
+    --ink:#1d2233;
+    --ink-soft:#5b6376;
+    --paper:#fff6ec;
+    --card:#ffffff;
+    --line:rgba(29,34,51,.08);
+    --shadow:0 10px 24px rgba(84,62,35,.10), 0 2px 6px rgba(84,62,35,.06);
+    --radius:22px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0}
+  body{
+    min-height:100dvh;
+    font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+    color:var(--ink);
+    background:
+      radial-gradient(1200px 600px at 12% -10%, #ffe6c9 0%, rgba(255,230,201,0) 60%),
+      radial-gradient(900px 520px at 92% 0%, #d8e8ff 0%, rgba(216,232,255,0) 62%),
+      radial-gradient(900px 700px at 50% 110%, #e6f7e2 0%, rgba(230,247,226,0) 60%),
+      var(--paper);
+    -webkit-text-size-adjust:100%;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{
+    width:100%;
+    max-width:980px;
+    margin:0 auto;
+    padding:
+      calc(28px + env(safe-area-inset-top))
+      max(18px, env(safe-area-inset-right))
+      calc(28px + env(safe-area-inset-bottom))
+      max(18px, env(safe-area-inset-left));
+  }
+
+  /* ── 제목 ─────────────────────────────── */
+  .hero{text-align:center;margin:6px 0 26px}
+  .badge{
+    display:inline-block;margin:0 0 12px;
+    font-size:clamp(11px,1.6vw,13px);font-weight:700;letter-spacing:.14em;
+    text-transform:uppercase;color:#9a6b2f;
+    background:#fff2dd;border:1px solid #ffdfb4;border-radius:999px;
+    padding:7px 14px;
+  }
+  h1{
+    margin:0;
+    font-size:clamp(30px,7vw,46px);
+    line-height:1.15;
+    letter-spacing:-.02em;
+    font-weight:800;
+  }
+  h1 .en{
+    display:block;
+    margin-top:6px;
+    font-size:clamp(12px,2.4vw,15px);
+    font-weight:700;letter-spacing:.16em;
+    color:#8b93a7;
+    text-transform:uppercase;
+  }
+  .sub{
+    margin:14px auto 0;
+    max-width:34ch;
+    font-size:clamp(15px,2.6vw,18px);
+    line-height:1.5;
+    color:var(--ink-soft);
+    word-break:keep-all;
+  }
+
+  /* ── 게임 목록 ────────────────────────── */
+  .grid{
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));
+    gap:16px;
+  }
+  .card{
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    gap:6px;
+    min-height:150px;
+    padding:22px 20px 20px;
+    border-radius:var(--radius);
+    background:var(--card);
+    border:1px solid var(--line);
+    box-shadow:var(--shadow);
+    text-decoration:none;
+    color:inherit;
+    transition:transform .16s ease, box-shadow .16s ease;
+    -webkit-tap-highlight-color:transparent;
+    overflow:hidden;
+  }
+  .card::after{
+    content:"";
+    position:absolute;inset:0;
+    background:linear-gradient(160deg, var(--tint,#ffe9cf) 0%, rgba(255,255,255,0) 55%);
+    opacity:.85;pointer-events:none;
+  }
+  .card > *{position:relative;z-index:1}
+  .card:hover{transform:translateY(-3px);box-shadow:0 16px 32px rgba(84,62,35,.16)}
+  .card:active{transform:translateY(-1px) scale(.995)}
+  .card:focus-visible{outline:3px solid #2f6fed;outline-offset:3px}
+  .card .emoji{font-size:44px;line-height:1}
+  .card .name{
+    margin:6px 0 0;
+    font-size:clamp(18px,2.8vw,21px);
+    font-weight:800;letter-spacing:-.01em;
+    word-break:keep-all;
+  }
+  .card .name .by{
+    display:inline-block;
+    margin-left:4px;
+    font-size:clamp(12px,1.9vw,14px);
+    font-weight:700;letter-spacing:0;
+    color:#9a6b2f;
+    white-space:nowrap;
+  }
+  .card .desc{
+    margin:0;font-size:14px;line-height:1.45;color:var(--ink-soft);
+    word-break:keep-all;
+  }
+  .card .go{
+    margin-top:auto;padding-top:10px;
+    font-size:14px;font-weight:800;color:#2f6fed;
+  }
+
+  /* ── 아직 게임이 없을 때 ───────────────── */
+  .empty{
+    text-align:center;
+    padding:clamp(30px,7vw,54px) 22px;
+    border-radius:26px;
+    background:rgba(255,255,255,.72);
+    border:2px dashed #f0cf9d;
+    box-shadow:0 8px 20px rgba(84,62,35,.06);
+  }
+  .empty .big{
+    font-size:clamp(40px,9vw,56px);line-height:1;
+    animation:bob 2.8s ease-in-out infinite;
+  }
+  .empty h2{
+    margin:16px 0 0;
+    font-size:clamp(18px,3.6vw,23px);
+    line-height:1.4;font-weight:800;letter-spacing:-.01em;
+    word-break:keep-all;
+  }
+  .empty p{
+    margin:10px auto 0;max-width:30ch;
+    font-size:clamp(14px,2.4vw,16px);line-height:1.55;color:var(--ink-soft);
+    word-break:keep-all;
+  }
+  @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-7px)}}
+
+  /* ── 꼬리말 ───────────────────────────── */
+  footer{
+    margin-top:38px;text-align:center;
+    font-size:13px;color:#8b93a7;
+  }
+  footer a{color:#8b93a7;text-decoration:none;border-bottom:1px solid rgba(139,147,167,.45)}
+  footer a:hover{color:var(--ink-soft)}
+
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="hero">
+    <p class="badge">TwoBak Games</p>
+    <h1>투박 게임즈<span class="en">TwoBak Games</span></h1>
+    <p class="sub">윤우·윤아가 만든 HTML 게임 모음</p>
+  </header>
+
+  <main>
+    <div id="games" class="grid" aria-live="polite" aria-label="게임 목록"></div>
+  </main>
+
+  <footer>
+    <a href="https://twobak.com">투박하다 · twobak.com</a>
+  </footer>
+
+</div>
+
+<script>
+(() => {
+  const TINTS = ['#ffe9cf', '#dce9ff', '#e2f6dd', '#ffe0ea', '#ece1ff', '#fff4c9'];
+  const grid = document.getElementById('games');
+
+  const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function emptyState() {
+    grid.className = '';
+    grid.innerHTML = `
+      <div class="empty">
+        <div class="big" aria-hidden="true">🎮</div>
+        <h2>곧 윤우·윤아의 첫 번째 게임이 올라옵니다!</h2>
+        <p>아이들이 만든 게임을 하나씩 정리해서 이곳에 모을게요.</p>
+      </div>`;
+  }
+
+  function render(list) {
+    if (!Array.isArray(list) || list.length === 0) return emptyState();
+    grid.className = 'grid';
+    grid.innerHTML = list.map((g, i) => {
+      const slug = String(g.slug || '').replace(/[^a-z0-9\-_/]/gi, '');
+      const href = 'games/' + slug.replace(/\/+$/, '') + '/';
+      const tint = g.tint || TINTS[i % TINTS.length];
+      const title = String(g.title || slug);
+      // 제작자 표기: 제목 뒤에 " _by. yunu" / " _by. yuna"
+      const author = String(g.author || '').trim();
+      const by = (author && !/_by\./i.test(title)) ? ` <span class="by">_by. ${esc(author)}</span>` : '';
+      return `
+        <a class="card" href="${esc(href)}" style="--tint:${esc(tint)}">
+          <span class="emoji" aria-hidden="true">${esc(g.emoji || '🎮')}</span>
+          <h2 class="name">${esc(title)}${by}</h2>
+          ${g.description ? `<p class="desc">${esc(g.description)}</p>` : ''}
+          <span class="go">플레이 →</span>
+        </a>`;
+    }).join('');
+  }
+
+  emptyState(); // 불러오기 전 기본 화면
+
+  fetch('games.json', { cache: 'no-cache' })
+    .then(r => r.ok ? r.json() : Promise.reject(new Error('games.json ' + r.status)))
+    .then(data => render(Array.isArray(data) ? data : (data && data.games)))
+    .catch(() => emptyState());
+})();
+</script>
+</body>
+</html>
