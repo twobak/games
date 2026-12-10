@@ -654,14 +654,7 @@ function openBachelorModal(b) {
         const newH = { name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '여보 사랑해!', speechTimer: 160 };
         state.husbands.push(newH);
         closeModal('act-modal'); saveState(); updateHUD();
-        if (isCheating && Math.random() < 0.35) {
-          const angry = state.husbands[0];
-          state.husbands.shift();
-          saveState(); updateHUD();
-          showToast(`😱 ${b.name}님과 결혼했는데, 전 남편 ${angry.name}님이 눈치채고 이혼하자며 나갔어요!`);
-        } else {
-          showToast(isCheating ? `🤫 ${b.name}(${b.job})과 또 결혼 성공! (남편 ${state.husbands.length}명!)` : `💒 ${b.name}(${b.job})과 결혼 성공!`);
-        }
+        showToast(isCheating ? `🤫 ${b.name}(${b.job})과 또 결혼 성공! (남편 ${state.husbands.length}명!)` : `💒 ${b.name}(${b.job})과 결혼 성공!`);
       };
       body.appendChild(btn);
     }
@@ -1083,15 +1076,8 @@ function openFamilyModal() {
     const fb = document.createElement('button'); fb.className = 'mini-btn amber'; fb.textContent = '💢 싸움';
     fb.onclick = () => {
       state.momMood = Math.max(0, state.momMood - 20);
-      if (Math.random() < 0.35) {
-        state.husbands.splice(hIdx, 1);
-        state.approvedBachelors = {}; state.bachelorGifts = {}; state.rejectedBachelors = {};
-        closeModal('fam-modal'); saveState(); updateHUD();
-        showToast(`💔 싸우다가 남편 ${h.name}님이 먼저 이혼하자고 하고 집을 나갔어요!`);
-      } else {
-        h.speech = '왜 화내요! 😤'; h.speechTimer = 150;
-        closeModal('fam-modal'); saveState(); showToast(`😤 ${h.name}와(과) 부부싸움!`);
-      }
+      h.speech = '왜 화내요! 😤'; h.speechTimer = 150;
+      closeModal('fam-modal'); saveState(); updateHUD(); showToast(`😤 ${h.name}와(과) 부부싸움!`);
     };
     const db = document.createElement('button'); db.className = 'mini-btn red'; db.textContent = '💔 이혼';
     db.onclick = () => {
