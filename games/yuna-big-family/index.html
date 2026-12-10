@@ -149,6 +149,8 @@
     <div class="hud-group">
       <button class="btn-pill blue" id="rename-btn">✏️ 이름·얼굴</button>
       <button class="btn-pill" id="fam-btn">👶 가족(<span id="fam-count">1</span>)</button>
+      <button class="btn-pill" id="archive-btn" style="background:linear-gradient(180deg,#34d399,#059669);">📁 저장파일</button>
+      <button class="btn-pill" id="restart-btn" style="background:linear-gradient(180deg,#fbbf24,#d97706);">🔄 다시 시작</button>
       <button class="btn-pill dark" id="exit-btn" style="display:none;">🚪 밖으로</button>
     </div>
   </div>
@@ -217,9 +219,26 @@ const WEATHERS = [
   { id: 'rain',  name: '비',   emoji: '🌧️', heat: -0.5 }
 ];
 
+const HOUSE_LEVELS = [
+  { level: 1, name: '아담한 원룸',        emoji: '🏠', maxKids: 1,  cost: 0,    roof: '#fb7185', wall: '#fff1f2', side: '#fecdd3', w: 185, h: 120 },
+  { level: 2, name: '2층 패밀리 홈',      emoji: '🏡', maxKids: 3,  cost: 250,  roof: '#f59e0b', wall: '#fffbeb', side: '#fde68a', w: 205, h: 135 },
+  { level: 3, name: '넓은 정원 주택',      emoji: '🏘️', maxKids: 5,  cost: 600,  roof: '#10b981', wall: '#ecfdf5', side: '#a7f3d0', w: 225, h: 148 },
+  { level: 4, name: '대가족 럭셔리 저택', emoji: '🏰', maxKids: 10, cost: 1200, roof: '#8b5cf6', wall: '#f5f3ff', side: '#ddd6fe', w: 245, h: 162 }
+];
+
+const BED_CATALOG = [
+  { id: 'single', name: '싱글 침대',        emoji: '🛏️', cost: 80,  mood: 15, health: 0,  desc: '기본 1인용 침대 (에너지 100%)' },
+  { id: 'kids',   name: '어린이 2층 침대',  emoji: '🧸', cost: 150, mood: 25, health: 0,  desc: '귀여운 2층 침대 (기분 +25)' },
+  { id: 'double', name: '포근 부부 침대',   emoji: '🛌', cost: 240, mood: 30, health: 5,  desc: '넓은 2인용 침대 (기분 +30)' },
+  { id: 'king',   name: '럭셔리 킹 침대',   emoji: '👑', cost: 450, mood: 40, health: 10, desc: '최고급 황실 침대 (기분 +40 · 체력 +10)' }
+];
+
 let state = {
+  playerGender: 'female', // 'female' | 'male'
+  houseLevel: 1,
+  beds: [],
   momName: '윤아',
-  momAge: 27,
+  momAge: 20,
   momHealth: 100,
   momSickDays: 0,
   momHeat: 0, // 0~100, >=70 heatstroke
@@ -263,6 +282,24 @@ function syncHusbands() {
   if (!Array.isArray(state.husbands)) state.husbands = [];
   if (state.husband && state.husbands.length === 0) state.husbands = [state.husband];
   state.husband = state.husbands[0] || null;
+  if (!Array.isArray(state.beds)) state.beds = [];
+  if (!state.houseLevel || state.houseLevel < 1) state.houseLevel = 1;
+  if (!state.playerGender) state.playerGender = 'female';
+}
+function getCurrentHouse() {
+  return HOUSE_LEVELS[Math.min(HOUSE_LEVELS.length - 1, Math.max(0, (state.houseLevel || 1) - 1))];
+}
+function getSuitorPool() {
+  return state.playerGender === 'male' ? BACHELORETTES : BACHELORS;
+}
+function isMalePlayer() {
+  return state.playerGender === 'male';
+}
+function spouseWord() {
+  return isMalePlayer() ? '아내' : '남편';
+}
+function playerRoleWord() {
+  return isMalePlayer() ? '아빠' : '엄마';
 }
 function loadState() {
   try {
@@ -306,6 +343,13 @@ const BACHELORS = [
   { id: 'b4', name: '태오', age: 26, job: '음악가', salary: 20, hair: '#7c2d12', shirt: '#a855f7', face: 'chubby', expr: 'smile', x: 1400, y: 630, vx: -0.7, vy: -0.4, quote: '음악 여행을 떠나야 해서요...', alwaysReject: true, rejectLine: '죄송해요, 저는 혼자 음악 여행을 다닐 거예요 🎵' }
 ];
 
+const BACHELORETTES = [
+  { id: 'g1', name: '지수', age: 24, job: '디자이너', salary: 20, hair: '#1e293b', shirt: '#f472b6', face: 'oval', expr: 'smile', x: 480, y: 520, vx: 0.7, vy: 0.4, quote: '예쁜 옷을 만들어 줄게요!', alwaysReject: false },
+  { id: 'g2', name: '하은', age: 25, job: '파일럿', salary: 25, hair: '#451a03', shirt: '#38bdf8', face: 'round', expr: 'cool', x: 790, y: 620, vx: -0.6, vy: 0.5, quote: '전 세계를 날아다녀야 해서요!', alwaysReject: true, rejectLine: '미안해요! 저는 비행 일정이 많아서 결혼은 어려워요 ✈️' },
+  { id: 'g3', name: '유진', age: 23, job: '파티셰', salary: 22, hair: '#7c2d12', shirt: '#fb7185', face: 'round', expr: 'wink', x: 1120, y: 540, vx: 0.5, vy: -0.6, quote: '달콤한 케이크 같이 만들어요!', alwaysReject: false },
+  { id: 'g4', name: '채원', age: 24, job: '연구원', salary: 24, hair: '#334155', shirt: '#a855f7', face: 'oval', expr: 'smile', x: 1400, y: 630, vx: -0.7, vy: -0.4, quote: '연구가 너무 바빠요...', alwaysReject: true, rejectLine: '죄송해요, 연구에 집중하고 싶어서요 🔬' }
+];
+
 const TOWN_NPCS = [
   { id: 'friend', name: '단짝 수아', age: 27, kind: 'friend', hair: '#9a3412', shirt: '#f472b6', face: 'round', expr: 'wink', x: 640, y: 670, vx: 0.4, vy: -0.3 },
   { id: 'grumpy', name: '까칠 아저씨', age: 52, kind: 'rival', hair: '#64748b', shirt: '#475569', face: 'chubby', expr: 'angry', x: 1260, y: 660, vx: -0.45, vy: 0.35 }
@@ -315,10 +359,11 @@ const INDOORS = {
   home: {
     name: '🏠 우리 집 실내', wallColor: '#fde68a', floorColor: '#fef9c3', w: 780, h: 540, exitX: 390, exitY: 495,
     spots: [
-      { id: 'bed',     name: '🛌 침대 (자기)',       x: 140, y: 175, w: 120, h: 80, color: '#f472b6', action: 'sleep' },
-      { id: 'bath',    name: '🛁 욕실 (목욕하기)',    x: 310, y: 175, w: 120, h: 80, color: '#38bdf8', action: 'bath' },
-      { id: 'laundry', name: '🧺 빨래 건조대 (널기)', x: 480, y: 175, w: 130, h: 80, color: '#a78bfa', action: 'laundry' },
-      { id: 'desk',    name: '📚 책상 (숙제·놀기)',   x: 650, y: 185, w: 115, h: 80, color: '#4ade80', action: 'homework' }
+      { id: 'bed',     name: '🛌 침대 (자기)',       x: 130, y: 175, w: 115, h: 76, color: '#f472b6', action: 'sleep' },
+      { id: 'upgrade', name: '🏡 집·침대 사기',     x: 265, y: 175, w: 120, h: 76, color: '#f59e0b', action: 'home_upgrade' },
+      { id: 'bath',    name: '🛁 욕실 (목욕하기)',    x: 405, y: 175, w: 115, h: 76, color: '#38bdf8', action: 'bath' },
+      { id: 'laundry', name: '🧺 빨래 건조대 (널기)', x: 540, y: 175, w: 120, h: 76, color: '#a78bfa', action: 'laundry' },
+      { id: 'desk',    name: '📚 책상 (숙제·놀기)',   x: 675, y: 175, w: 110, h: 76, color: '#4ade80', action: 'homework' }
     ],
     npcs: []
   },
@@ -463,6 +508,8 @@ document.getElementById('btn-act').addEventListener('click', handleContextAction
 document.getElementById('exit-btn').addEventListener('click', exitToTown);
 document.getElementById('fam-btn').addEventListener('click', openFamilyModal);
 document.getElementById('rename-btn').addEventListener('click', openCustomizeModal);
+document.getElementById('archive-btn').addEventListener('click', openArchiveModal);
+document.getElementById('restart-btn').addEventListener('click', openRestartModal);
 document.getElementById('close-fam').addEventListener('click', () => closeModal('fam-modal'));
 document.getElementById('close-act').addEventListener('click', () => closeModal('act-modal'));
 document.getElementById('close-name').addEventListener('click', () => closeModal('name-modal'));
@@ -583,9 +630,198 @@ function promptNewBabyName(defaultName, onConfirm) {
   openModal('name-modal');
 }
 
+const ARCHIVE_KEY = 'yuna_big_family_archives_v1';
+function loadArchives() {
+  try {
+    const raw = localStorage.getItem(ARCHIVE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+function saveArchives(list) {
+  try { localStorage.setItem(ARCHIVE_KEY, JSON.stringify(list.slice(0, 20))); } catch (e) {}
+}
+function archiveCurrentState(labelPrefix = '자동 백업') {
+  const list = loadArchives();
+  const genderEmoji = state.playerGender === 'male' ? '👨' : '👩';
+  const house = getCurrentHouse();
+  const snap = JSON.parse(JSON.stringify(state));
+  list.unshift({
+    id: Date.now() + Math.random(),
+    savedAt: new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' }),
+    title: `${genderEmoji} ${state.momName} (${state.momAge}살 · ${state.day}일차)`,
+    sub: `${labelPrefix} · ${house.emoji}${house.name} · ${spouseWord()} ${state.husbands.length}명 · 아이 ${state.kids.length}명 · 💰${state.money}원`,
+    data: snap
+  });
+  saveArchives(list);
+}
+function openArchiveModal() {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = '📁 가족 저장 파일함';
+  body.innerHTML = '';
+
+  const saveNowBtn = document.createElement('button');
+  saveNowBtn.className = 'mini-btn green'; saveNowBtn.style.width = '100%';
+  saveNowBtn.textContent = '💾 지금 우리 가족 파일로 저장하기';
+  saveNowBtn.onclick = () => {
+    archiveCurrentState('직접 저장');
+    openArchiveModal();
+    showToast('💾 지금 가족을 저장 파일함에 잘 보관했어요!');
+  };
+  body.appendChild(saveNowBtn);
+
+  const list = loadArchives();
+  if (list.length === 0) {
+    const empty = document.createElement('div');
+    empty.style.cssText = 'text-align:center;color:#6b7280;padding:12px;font-size:13px;';
+    empty.textContent = '아직 저장된 파일이 없어요! 다시 시작하거나 직접 저장하면 여기에 모여요.';
+    body.appendChild(empty);
+  } else {
+    list.forEach((item, idx) => {
+      const row = document.createElement('div'); row.className = 'item-row';
+      row.innerHTML = `<div class="item-info"><span class="item-emoji">📄</span><div><div class="item-name">${item.title} <small style="color:#6b7280;">(${item.savedAt})</small></div><div class="item-sub">${item.sub}</div></div></div>`;
+      const btns = document.createElement('div'); btns.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
+      const loadBtn = document.createElement('button'); loadBtn.className = 'mini-btn blue'; loadBtn.textContent = '불러오기';
+      loadBtn.onclick = () => {
+        Object.assign(state, JSON.parse(JSON.stringify(item.data)));
+        syncHusbands();
+        saveState(); updateHUD(); closeModal('act-modal');
+        showToast(`📂 '${item.title}' 기록을 다시 불러왔어요!`);
+      };
+      const delBtn = document.createElement('button'); delBtn.className = 'mini-btn red'; delBtn.textContent = '삭제';
+      delBtn.onclick = () => {
+        const cur = loadArchives();
+        cur.splice(idx, 1);
+        saveArchives(cur);
+        openArchiveModal();
+      };
+      btns.appendChild(loadBtn); btns.appendChild(delBtn);
+      row.appendChild(btns);
+      body.appendChild(row);
+    });
+  }
+  openModal('act-modal');
+}
+
+function openRestartModal() {
+  const body = document.getElementById('act-body');
+  document.getElementById('act-title').textContent = '🔄 처음부터 다시 시작하기';
+  body.innerHTML = '<div style="text-align:center;color:#475569;font-size:13px;padding:6px 4px;">성별을 고르면 배우자·아이·침대 없이 <b>20살 1일차</b>부터 새출발해요!<br>(지금 키우던 가족은 📁 저장 파일함에 자동 보관돼요)</div>';
+
+  const fBtn = document.createElement('button');
+  fBtn.className = 'mini-btn'; fBtn.style.width = '100%';
+  fBtn.textContent = '👩 여자로 시작하기 (20살부터)';
+  fBtn.onclick = () => startFreshGame('female');
+
+  const mBtn = document.createElement('button');
+  mBtn.className = 'mini-btn blue'; mBtn.style.width = '100%';
+  mBtn.textContent = '👨 남자로 시작하기 (20살부터)';
+  mBtn.onclick = () => startFreshGame('male');
+
+  body.appendChild(fBtn); body.appendChild(mBtn);
+  openModal('act-modal');
+}
+
+function startFreshGame(gender) {
+  archiveCurrentState('다시 시작 전 자동 백업');
+  Object.assign(state, {
+    playerGender: gender,
+    houseLevel: 1,
+    beds: [],
+    momName: gender === 'male' ? '민준' : '윤아',
+    momAge: 20,
+    momHealth: 100,
+    momSickDays: 0,
+    momHeat: 0,
+    momEnergy: 100,
+    momMood: 100,
+    momClean: 100,
+    momFace: 'round',
+    momExpr: 'smile',
+    momHair: '#1e293b',
+    momShirt: gender === 'male' ? '#3b82f6' : '#ff477e',
+    momAlive: true,
+    money: 150,
+    gameMinutes: 9 * 60,
+    day: 1,
+    weatherIdx: 0,
+    weatherTimer: 0,
+    laundryHung: false,
+    laundryDry: false,
+    hospStep: 0,
+    hospDiagnosis: '',
+    approvedBachelors: {},
+    rejectedBachelors: {},
+    bachelorGifts: {},
+    pregnant: false,
+    pregnantDays: 0,
+    pregnantFather: '',
+    flowers: { rose: 0, tulip: 0, sunflower: 0, lily: 0 },
+    husband: null,
+    husbands: [],
+    kids: [],
+    memorials: [],
+    pickupAlerted: false,
+    scene: 'town',
+    playerX: 480,
+    playerY: 560,
+    savedTownX: 480,
+    savedTownY: 560
+  });
+  saveState(); updateHUD(); closeModal('act-modal');
+  showToast(gender === 'male' ? '👨 남자로 20살 새출발! (이전 가족은 📁 저장파일에 보관됨)' : '👩 여자로 20살 새출발! (이전 가족은 📁 저장파일에 보관됨)');
+}
+
+function openHomeUpgradeModal() {
+  const body = document.getElementById('act-body');
+  const curHouse = getCurrentHouse();
+  const nextHouse = HOUSE_LEVELS[state.houseLevel] || null;
+  document.getElementById('act-title').textContent = '🏡 집 업그레이드 · 🛏️ 침대 사기';
+  body.innerHTML = '';
+
+  const hInfo = document.createElement('div');
+  hInfo.className = 'item-row';
+  hInfo.innerHTML = `<div class="item-info"><span class="item-emoji">${curHouse.emoji}</span><div><div class="item-name">현재 집: Lv.${curHouse.level} ${curHouse.name}</div><div class="item-sub">아이 최대 ${curHouse.maxKids}명 (현재 ${state.kids.length}/${curHouse.maxKids}명) · 침대 ${state.beds.length}개</div></div></div>`;
+  if (nextHouse) {
+    const upBtn = document.createElement('button'); upBtn.className = 'mini-btn amber';
+    upBtn.textContent = `업그레이드 💰${nextHouse.cost}원`;
+    upBtn.onclick = () => {
+      if (state.money < nextHouse.cost) return showToast(`💰 ${nextHouse.cost}원이 필요해요!`);
+      state.money -= nextHouse.cost;
+      state.houseLevel = nextHouse.level;
+      saveState(); updateHUD(); openHomeUpgradeModal();
+      showToast(`🎉 Lv.${nextHouse.level} ${nextHouse.name}(아이 최대 ${nextHouse.maxKids}명)으로 이사했어요!`);
+    };
+    hInfo.appendChild(upBtn);
+  } else {
+    const maxTag = document.createElement('span');
+    maxTag.style.cssText = 'font-size:12px;font-weight:800;color:#8b5cf6;';
+    maxTag.textContent = '최고 등급 👑';
+    hInfo.appendChild(maxTag);
+  }
+  body.appendChild(hInfo);
+
+  BED_CATALOG.forEach(bed => {
+    const ownedCount = state.beds.filter(id => id === bed.id).length;
+    const row = document.createElement('div'); row.className = 'item-row';
+    row.innerHTML = `<div class="item-info"><span class="item-emoji">${bed.emoji}</span><div><div class="item-name">${bed.name} ${ownedCount > 0 ? `(보유 ${ownedCount}개)` : ''}</div><div class="item-sub">${bed.desc}</div></div></div>`;
+    const btn = document.createElement('button'); btn.className = 'mini-btn';
+    btn.textContent = `사기 💰${bed.cost}원`;
+    btn.onclick = () => {
+      if (state.money < bed.cost) return showToast(`💰 ${bed.cost}원이 부족해요!`);
+      state.money -= bed.cost;
+      state.beds.push(bed.id);
+      saveState(); updateHUD(); openHomeUpgradeModal();
+      showToast(`${bed.emoji} ${bed.name} 구매 완료! 집에 놓였어요!`);
+    };
+    row.appendChild(btn);
+    body.appendChild(row);
+  });
+  openModal('act-modal');
+}
+
 function getNearestInteraction() {
   if (state.scene === 'town') {
-    for (const b of BACHELORS) if (Math.hypot(b.x - state.playerX, b.y - state.playerY) < 75) return { type: 'bachelor', data: b };
+    for (const b of getSuitorPool()) if (Math.hypot(b.x - state.playerX, b.y - state.playerY) < 75) return { type: 'bachelor', data: b };
     for (const n of TOWN_NPCS) if (Math.hypot(n.x - state.playerX, n.y - state.playerY) < 75) return { type: 'npc', data: n };
     return null;
   } else {
@@ -616,11 +852,11 @@ function openBachelorModal(b) {
   const approved = !!state.approvedBachelors[b.id];
   const rejected = !!state.rejectedBachelors[b.id];
   const body = document.getElementById('act-body');
-  document.getElementById('act-title').textContent = `👨 ${b.name} (${b.age}살 · ${b.job})`;
+  document.getElementById('act-title').textContent = `${isMalePlayer() ? '👩' : '👨'} ${b.name} (${b.age}살 · ${b.job})`;
   const alreadyMarried = state.husbands.some(h => h.name === b.name);
   const emoji = alreadyMarried ? '💑' : approved ? '💐' : rejected ? '💔' : '💬';
   const line = alreadyMarried ? '여보, 오늘도 사랑해요! 💕' : approved ? '우리 결혼해요! 기다리고 있었어요 💕' : rejected ? '죄송해요, 저는 혼자 사는 게 좋아요!' : b.quote;
-  const statusText = alreadyMarried ? '💍 이미 결혼한 남편이에요!' : approved ? '✅ 결혼 허락 받음!' : rejected ? '❌ 거절당했어요... 다른 남자를 찾아보세요!' : '🔒 꽃을 선물해 허락을 받아야 해요!';
+  const statusText = alreadyMarried ? `💍 이미 결혼한 ${spouseWord()}예요!` : approved ? '✅ 결혼 허락 받음!' : rejected ? `❌ 거절당했어요... 다른 ${spouseWord()} 후보를 찾아보세요!` : '🔒 꽃을 선물해 허락을 받아야 해요!';
   body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">${emoji}</span><div><div class="item-name">"${line}"</div><div class="item-sub">결혼하면 월급 💰+${b.salary}원 · ${statusText}</div></div></div></div>`;
 
   if (!alreadyMarried && !rejected) {
@@ -654,7 +890,7 @@ function openBachelorModal(b) {
         const newH = { name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '여보 사랑해!', speechTimer: 160 };
         state.husbands.push(newH);
         closeModal('act-modal'); saveState(); updateHUD();
-        showToast(isCheating ? `🤫 ${b.name}(${b.job})과 또 결혼 성공! (남편 ${state.husbands.length}명!)` : `💒 ${b.name}(${b.job})과 결혼 성공!`);
+        showToast(isCheating ? `🤫 ${b.name}(${b.job})과 또 결혼 성공! (${spouseWord()} ${state.husbands.length}명!)` : `💒 ${b.name}(${b.job})과 결혼 성공!`);
       };
       body.appendChild(btn);
     }
@@ -726,12 +962,30 @@ function runIndoorSpot(spot) {
   if (!state.momAlive && act !== 'funeral') {
     return showToast('🕊️ 엄마가 하늘나라에 있어요! 장례식장 추모단에서 부활해 주세요!');
   }
+  if (act === 'home_upgrade') {
+    openHomeUpgradeModal();
+    return;
+  }
   if (act === 'sleep') {
     const curH = Math.floor(state.gameMinutes / 60) % 24;
     if (curH >= 6 && curH < 19) {
       return showToast('☀️ 낮에는 잘 수 없어요! (저녁 7시 이후 밤에만 잘 수 있어요)');
     }
-    state.momEnergy = 100; state.momMood = Math.min(100, state.momMood + 20); state.momHeat = 0;
+    const hasBed = state.beds && state.beds.length > 0;
+    if (!hasBed) {
+      state.momEnergy = 55;
+      state.momMood = Math.max(0, state.momMood - 10);
+    } else {
+      let bestMood = 15, bestHp = 0;
+      state.beds.forEach(bid => {
+        const info = BED_CATALOG.find(x => x.id === bid);
+        if (info) { bestMood = Math.max(bestMood, info.mood); bestHp = Math.max(bestHp, info.health); }
+      });
+      state.momEnergy = 100;
+      state.momMood = Math.min(100, state.momMood + bestMood);
+      if (bestHp > 0 && state.momAlive) state.momHealth = Math.min(100, state.momHealth + bestHp);
+    }
+    state.momHeat = 0;
     state.day += 1; state.gameMinutes = 7 * 60 + 30; state.pickupAlerted = false;
     state.momAge += 1;
     if (state.pregnant) { state.pregnantDays = (state.pregnantDays || 0) + 1; }
@@ -748,7 +1002,7 @@ function runIndoorSpot(spot) {
     state.husbands.forEach(h => { h.age += 1; h.heat = 0; state.money += h.salary; });
     state.kids.forEach(k => { k.age += 1; k.mood = Math.min(100, k.mood + 20); });
     saveState(); updateHUD();
-    showToast(`🌅 ${state.day}일차 아침! 모두 1살씩 컸어요!`);
+    showToast(hasBed ? `🌅 ${state.day}일차 아침! 포근한 침대에서 자고 모두 1살씩 컸어요!` : `🥶 침대가 없어 바닥에서 잤어요(에너지 55%)! '🏡 집·침대 사기'에서 침대를 사세요!`);
   } else if (act === 'bath') {
     state.momClean = 100; state.momHeat = 0; state.momEnergy = Math.min(100, state.momEnergy + 20); state.momMood = Math.min(100, state.momMood + 15);
     saveState(); updateHUD();
@@ -937,17 +1191,27 @@ function openSchoolModal(type, title, filterFn) {
 
 function openBabyModal() {
   const body = document.getElementById('act-body');
-  document.getElementById('act-title').textContent = '👶 병원에서 아기 맞이하기';
+  const house = getCurrentHouse();
+  const houseFull = state.kids.length >= house.maxKids;
+  document.getElementById('act-title').textContent = `👶 병원에서 아기 맞이하기 (${state.kids.length}/${house.maxKids}명)`;
   body.innerHTML = '';
+
+  const capNote = document.createElement('div');
+  capNote.style.cssText = `text-align:center;font-size:12px;font-weight:800;padding:6px;border-radius:10px;${houseFull ? 'background:#fee2e2;color:#dc2626;' : 'background:#f0fdf4;color:#15803d;'}`;
+  capNote.textContent = houseFull
+    ? `🏠 ${house.emoji} ${house.name} 정원 초과! (최대 ${house.maxKids}명) 우리 집에서 집을 업그레이드하세요!`
+    : `🏠 ${house.emoji} ${house.name}: 아이 ${state.kids.length}/${house.maxKids}명 키우는 중`;
+  body.appendChild(capNote);
 
   if (state.husband) {
     if (!state.pregnant) {
       const pBtn = document.createElement('button'); pBtn.className = 'mini-btn amber'; pBtn.style.width = '100%';
-      pBtn.textContent = '🤰 스스로 임신 시작하기';
+      pBtn.textContent = isMalePlayer() ? '👶 아내와 아기 가지기' : '🤰 스스로 임신 시작하기';
       pBtn.onclick = () => {
+        if (houseFull) return showToast(`🏠 ${house.name}은 아이 최대 ${house.maxKids}명까지! 우리 집에서 집을 업그레이드하세요!`);
         state.pregnant = true; state.pregnantDays = 0; state.pregnantFather = state.husband.name;
         closeModal('act-modal'); saveState(); updateHUD();
-        showToast(`🤰 ${state.pregnantFather}님의 아이를 임신했어요! 하루가 지나면 병원에서 아기를 낳을 수 있어요!`);
+        showToast(`🤰 ${state.pregnantFather}님과의 아기가 생겼어요! 하루가 지나면 병원에서 아기를 낳을 수 있어요!`);
       };
       body.appendChild(pBtn);
     } else if ((state.pregnantDays || 0) < 1) {
@@ -982,6 +1246,7 @@ function openBabyModal() {
   const adopt = document.createElement('button'); adopt.className = 'mini-btn blue'; adopt.style.width = '100%';
   adopt.textContent = '💖 아기 입양하기 (50원)';
   adopt.onclick = () => {
+    if (houseFull) return showToast(`🏠 ${house.name}은 아이 최대 ${house.maxKids}명까지! 우리 집에서 집을 업그레이드하세요!`);
     if (state.money < 50) return showToast('💰 50원이 부족해요!');
     closeModal('act-modal');
     const def = DEFAULT_KID_NAMES[state.kids.length % DEFAULT_KID_NAMES.length];
@@ -1160,12 +1425,13 @@ function tick() {
   const dt = Math.min(0.1, (now - lastTick) / 1000);
   lastTick = now;
 
-  // Incoming proposal from a bachelor when single in town
-  if (state.scene === 'town' && state.momAlive && !state.husband && !document.querySelector('.modal-back.open')) {
+  // Incoming proposal from a suitor when single in town
+  if (state.scene === 'town' && state.momAlive && !state.husband && !document.querySelector('.modal-backdrop.open')) {
     proposalCooldown -= dt;
     if (proposalCooldown <= 0) {
       proposalCooldown = 28;
-      const suitor = BACHELORS[Math.floor(Math.random() * BACHELORS.length)];
+      const pool = getSuitorPool();
+      const suitor = pool[Math.floor(Math.random() * pool.length)];
       if (!(state.rejectedBachelors && state.rejectedBachelors[suitor.id])) {
         openIncomingProposalModal(suitor);
       }
@@ -1270,7 +1536,7 @@ function tick() {
     for (const b of BUILDINGS) {
       if (Math.hypot(b.doorX - state.playerX, b.doorY - state.playerY) < 34) { enterBuilding(b.id); break; }
     }
-    for (const b of BACHELORS) {
+    for (const b of getSuitorPool()) {
       b.x += b.vx * 45 * dt; b.y += b.vy * 45 * dt;
       if (b.x < 120 || b.x > WORLD_W - 120) b.vx *= -1;
       if (b.y < 420 || b.y > 760) b.vy *= -1;
@@ -1491,10 +1757,18 @@ function render() {
     }
 
     const items = [];
-    BUILDINGS.forEach(b => items.push({ y: b.y + b.h, draw: () => drawBuilding25D(b, isNight) }));
+    BUILDINGS.forEach(b => {
+      if (b.id === 'home') {
+        const hl = getCurrentHouse();
+        const hb = { ...b, name: `Lv.${hl.level} ${hl.name}`, emoji: hl.emoji, roof: hl.roof, wall: hl.wall, side: hl.side, w: hl.w, h: hl.h, x: b.doorX - hl.w / 2, y: b.doorY - 15 - hl.h };
+        items.push({ y: hb.y + hb.h, draw: () => drawBuilding25D(hb, isNight) });
+      } else {
+        items.push({ y: b.y + b.h, draw: () => drawBuilding25D(b, isNight) });
+      }
+    });
     TREES.forEach(t => items.push({ y: t.y, draw: () => drawTree25D(t) }));
     STREETLAMPS.forEach(l => items.push({ y: l.y, draw: () => drawLamp25D(l, isNight) }));
-    BACHELORS.forEach(b => items.push({ y: b.y, draw: () => drawCharacter3D(b.x, b.y, b.name, b.age, b.hair, b.shirt, 1, '', b.face, b.expr) }));
+    getSuitorPool().forEach(b => items.push({ y: b.y, draw: () => drawCharacter3D(b.x, b.y, b.name, b.age, b.hair, b.shirt, 1, '', b.face, b.expr) }));
     TOWN_NPCS.forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
 
     if (state.momAlive) {
@@ -1562,6 +1836,32 @@ function render() {
       ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Jua, sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(s.name, s.x, s.y + 4);
     });
+
+    if (state.scene === 'home') {
+      const hl = getCurrentHouse();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.roundRect(20, 20, 310, 36, 12); ctx.fill();
+      ctx.fillStyle = '#be185d'; ctx.font = 'bold 13px Jua, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText(`${hl.emoji} Lv.${hl.level} ${hl.name} · 아이 ${state.kids.length}/${hl.maxKids}명 · 🛏️ 침대 ${state.beds.length}개`, 32, 43);
+
+      // Draw purchased beds in home!
+      if (state.beds.length === 0) {
+        ctx.fillStyle = 'rgba(254,226,226,0.9)'; ctx.beginPath(); ctx.roundRect(70, 265, 190, 44, 10); ctx.fill();
+        ctx.fillStyle = '#dc2626'; ctx.font = 'bold 12px Jua, sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('침대 없음! (직접 사야 해요)', 165, 292);
+      } else {
+        state.beds.slice(0, 6).forEach((bid, idx) => {
+          const bInfo = BED_CATALOG.find(x => x.id === bid) || BED_CATALOG[0];
+          const bx = 75 + (idx % 3) * 95;
+          const by = 275 + Math.floor(idx / 3) * 72;
+          ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.roundRect(bx, by, 82, 54, 10); ctx.fill();
+          ctx.strokeStyle = '#f472b6'; ctx.lineWidth = 2; ctx.stroke();
+          ctx.font = '22px sans-serif'; ctx.textAlign = 'center';
+          ctx.fillText(bInfo.emoji, bx + 41, by + 28);
+          ctx.fillStyle = '#334155'; ctx.font = 'bold 10px Jua, sans-serif';
+          ctx.fillText(bInfo.name, bx + 41, by + 46);
+        });
+      }
+    }
 
     ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.ellipse(ind.exitX, ind.exitY, 36, 16, 0, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = '#92400e'; ctx.font = 'bold 13px Jua, sans-serif'; ctx.textAlign = 'center';
