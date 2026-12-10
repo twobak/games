@@ -898,26 +898,41 @@ function openBachelorModal(b) {
   openModal('act-modal');
 }
 
-function openIncomingProposalModal(b) {
+function openIncomingProposalModal(b, attempt = 1) {
   const body = document.getElementById('act-body');
-  document.getElementById('act-title').textContent = `💐 ${b.name}님의 깜짝 청혼!`;
-  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">💍</span><div><div class="item-name">${b.name} (${b.age}살 · ${b.job})</div><div class="item-sub">"저랑 결혼해 주세요! 월급 💰+${b.salary}원 벌어올게요 💕"</div></div></div></div>`;
+  document.getElementById('act-title').textContent = attempt > 1 ? `💐 ${b.name}님의 ${attempt}번째 구애!` : `💐 ${b.name}님의 깜짝 청혼!`;
+  const pleads = [
+    `"저랑 결혼해 주세요! 월급 💰+${b.salary}원 + 🌹 꽃 1송이 드릴게요 💕"`,
+    `"제발 한 번만 더 생각해 주세요! 🌹 꽃 한 송이 더 드릴게요 🥺"`,
+    `"포기 못 해요! 마지막으로 🌹 꽃 한 송이 더! 결혼해 주세요 😭"`
+  ];
+  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">💍</span><div><div class="item-name">${b.name} (${b.age}살 · ${b.job})</div><div class="item-sub">${pleads[Math.min(attempt - 1, pleads.length - 1)]}</div></div></div></div>`;
 
   const acceptBtn = document.createElement('button');
   acceptBtn.className = 'mini-btn'; acceptBtn.style.width = '100%';
-  acceptBtn.textContent = `💍 좋아요! ${b.name}님과 결혼할래요!`;
+  acceptBtn.textContent = `💍 좋아요! ${b.name}님과 결혼할래요! (🌹+1)`;
   acceptBtn.onclick = () => {
     state.husbands.push({ name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '고마워요 여보! 💕', speechTimer: 180 });
+    state.flowers = state.flowers || { rose: 0, tulip: 0, sunflower: 0, lily: 0 };
+    state.flowers.rose = (state.flowers.rose || 0) + 1;
     closeModal('act-modal'); saveState(); updateHUD();
-    showToast(`💒 ${b.name}님의 청혼을 받아들여 결혼했어요! (남편 ${state.husbands.length}명)`);
+    showToast(`💒 ${b.name}님과 결혼 성공! 🌹 청혼 꽃 1송이도 받았어요!`);
   };
 
   const declineBtn = document.createElement('button');
   declineBtn.className = 'mini-btn red'; declineBtn.style.width = '100%';
-  declineBtn.textContent = '💔 미안해요, 거절할래요';
+  declineBtn.textContent = attempt >= 3 ? '💔 진짜 안 돼요! (마지막 🌹+1)' : '💔 미안해요, 거절할래요 (🌹+1 받고 밀당!)';
   declineBtn.onclick = () => {
-    closeModal('act-modal');
-    showToast(`💔 ${b.name}님의 청혼을 정중히 거절했어요.`);
+    state.flowers = state.flowers || { rose: 0, tulip: 0, sunflower: 0, lily: 0 };
+    state.flowers.rose = (state.flowers.rose || 0) + 1;
+    saveState(); updateHUD();
+    if (attempt < 3) {
+      showToast(`🌹 ${b.name}님이 포기 안 하고 꽃 1송이를 더 줬어요!`);
+      openIncomingProposalModal(b, attempt + 1);
+    } else {
+      closeModal('act-modal');
+      showToast(`😢 ${b.name}님이 🌹 마지막 꽃을 남기고 결국 포기했어요!`);
+    }
   };
 
   body.appendChild(acceptBtn);
