@@ -1130,7 +1130,11 @@ function runIndoorSpot(spot) {
     dBtn.textContent = `💔 ${state.husband.name}님과 이혼하기`;
     dBtn.onclick = () => {
       const oldName = state.husband.name;
-      state.husband = null; state.momMood = Math.max(0, state.momMood - 15);
+      const idx = state.husbands.indexOf(state.husband);
+      if (idx >= 0) state.husbands.splice(idx, 1);
+      else state.husbands = state.husbands.filter(h => h.name !== oldName);
+      state.husband = state.husbands[0] || null;
+      state.momMood = Math.max(0, state.momMood - 15);
       state.approvedBachelors = {}; state.bachelorGifts = {}; state.rejectedBachelors = {};
       closeModal('act-modal'); saveState(); updateHUD();
       showToast(`💔 ${oldName}님과 이혼했어요. 다시 처음부터 인연을 만나야 해요!`);
@@ -1416,6 +1420,7 @@ function openFamilyModal() {
     const db = document.createElement('button'); db.className = 'mini-btn red'; db.textContent = '💔 이혼';
     db.onclick = () => {
       state.husbands.splice(hIdx, 1);
+      state.husband = state.husbands[0] || null;
       state.momMood = Math.max(0, state.momMood - 15);
       state.approvedBachelors = {}; state.bachelorGifts = {}; state.rejectedBachelors = {};
       closeModal('fam-modal'); saveState(); updateHUD();
