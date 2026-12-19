@@ -350,10 +350,22 @@ const BACHELORETTES = [
   { id: 'g4', name: '채원', age: 24, job: '연구원', salary: 24, hair: '#334155', shirt: '#a855f7', face: 'oval', expr: 'smile', x: 1400, y: 630, vx: -0.7, vy: -0.4, quote: '연구가 너무 바빠요...', alwaysReject: true, rejectLine: '죄송해요, 연구에 집중하고 싶어서요 🔬' }
 ];
 
-const TOWN_NPCS = [
+const DEFAULT_TOWN_NPCS = [
   { id: 'friend', name: '단짝 수아', age: 27, kind: 'friend', hair: '#9a3412', shirt: '#f472b6', face: 'round', expr: 'wink', x: 640, y: 670, vx: 0.4, vy: -0.3 },
-  { id: 'grumpy', name: '까칠 아저씨', age: 52, kind: 'rival', hair: '#64748b', shirt: '#475569', face: 'chubby', expr: 'angry', x: 1260, y: 660, vx: -0.45, vy: 0.35 }
+  { id: 'grumpy', name: '까칠 아저씨', niceName: '다정 아저씨', age: 52, kind: 'rival', hair: '#64748b', shirt: '#475569', face: 'chubby', expr: 'angry', x: 1260, y: 660, vx: -0.45, vy: 0.35 }
 ];
+const RIVAL_TEMPLATES = [
+  { name: '심술 할머니', niceName: '천사 할머니', age: 68, hair: '#cbd5e1', shirt: '#7c3aed', face: 'round', expr: 'angry' },
+  { name: '투덜 총각', niceName: '친절 총각', age: 31, hair: '#1e293b', shirt: '#0f766e', face: 'oval', expr: 'angry' },
+  { name: '삐짐 아줌마', niceName: '웃음 아줌마', age: 44, hair: '#78350f', shirt: '#be123c', face: 'chubby', expr: 'angry' },
+  { name: '욕심 사장님', niceName: '나눔 사장님', age: 49, hair: '#334155', shirt: '#1d4ed8', face: 'oval', expr: 'angry' }
+];
+function getTownNpcs() {
+  if (!Array.isArray(state.townNpcs) || state.townNpcs.length === 0) {
+    state.townNpcs = JSON.parse(JSON.stringify(DEFAULT_TOWN_NPCS));
+  }
+  return state.townNpcs;
+}
 
 const INDOORS = {
   home: {
@@ -822,7 +834,7 @@ function openHomeUpgradeModal() {
 function getNearestInteraction() {
   if (state.scene === 'town') {
     for (const b of getSuitorPool()) if (Math.hypot(b.x - state.playerX, b.y - state.playerY) < 75) return { type: 'bachelor', data: b };
-    for (const n of TOWN_NPCS) if (Math.hypot(n.x - state.playerX, n.y - state.playerY) < 75) return { type: 'npc', data: n };
+    for (const n of getTownNpcs()) if (Math.hypot(n.x - state.playerX, n.y - state.playerY) < 75) return { type: 'npc', data: n };
     return null;
   } else {
     const ind = INDOORS[state.scene];
@@ -949,8 +961,34 @@ function openTownNpcModal(n) {
     const b1 = document.createElement('button');
     b1.className = 'mini-btn green'; b1.style.width = '100%';
     b1.textContent = '☕ 수다 떨기 (기분 +20)';
-    b1.onclick = () => { state.momMood = Math.min(100, state.momMood + 20); closeModal('act-modal'); saveState(); showToast('수아랑 수다 떨어서 기분이 좋아졌어!'); };
+    b1.onclick = () => { state.momMood = Math.min(100, state.momMood + 20); closeModal('act-modal'); saveState(); showToast(`${n.name}랑 수다 떨어서 기분이 좋아졌어!`); };
     body.appendChild(b1);
+  } else {
+    const bFlower = document.createElement('button');
+    bFlower.className = 'mini-btn'; bFlower.style.width = '100%';
+    bFlower.textContent = `🌸 꽃 선물해서 착한 친구로 만들기 (보유 ${totalFlowers()}개)`;
+    bFlower.onclick = () => {
+      if (!consumeOneFlower()) return showToast('🌸 향기 꽃집에서 먼저 꽃을 사 오세요!');
+      const oldName = n.name;
+      n.kind = 'friend';
+      n.expr = 'smile';
+      n.name = n.niceName || `착한 ${oldName}`;
+      n.shirt = '#34d399';
+      state.momMood = Math.min(100, state.momMood + 20);
+      const tIdx = (state.rivalSpawnCount || 0) % RIVAL_TEMPLATES.length;
+      state.rivalSpawnCount = (state.rivalSpawnCount || 0) + 1;
+      const tpl = RIVAL_TEMPLATES[tIdx];
+      getTownNpcs().push({
+        id: `rival_${Date.now()}`,
+        name: tpl.name, niceName: tpl.niceName, age: tpl.age,
+        kind: 'rival', hair: tpl.hair, shirt: tpl.shirt, face: tpl.face, expr: tpl.expr,
+        x: 350 + Math.random() * 1100, y: 460 + Math.random() * 260,
+        vx: (Math.random() < 0.5 ? 1 : -1) * 0.45, vy: (Math.random() < 0.5 ? 1 : -1) * 0.35
+      });
+      closeModal('act-modal'); saveState(); updateHUD();
+      showToast(`💐 ${oldName}님이 '${n.name}'(으)로 착해졌어요! 대신 동네에 새 나쁜 사람 '${tpl.name}'이(가) 나타났어요!`);
+    };
+    body.appendChild(bFlower);
   }
   const bFight = document.createElement('button');
   bFight.className = 'mini-btn red'; bFight.style.width = '100%';
@@ -1556,7 +1594,7 @@ function tick() {
       if (b.x < 120 || b.x > WORLD_W - 120) b.vx *= -1;
       if (b.y < 420 || b.y > 760) b.vy *= -1;
     }
-    for (const n of TOWN_NPCS) {
+    for (const n of getTownNpcs()) {
       n.x += n.vx * 40 * dt; n.y += n.vy * 40 * dt;
       if (n.x < 120 || n.x > WORLD_W - 120) n.vx *= -1;
       if (n.y < 420 || n.y > 760) n.vy *= -1;
@@ -1784,7 +1822,7 @@ function render() {
     TREES.forEach(t => items.push({ y: t.y, draw: () => drawTree25D(t) }));
     STREETLAMPS.forEach(l => items.push({ y: l.y, draw: () => drawLamp25D(l, isNight) }));
     getSuitorPool().forEach(b => items.push({ y: b.y, draw: () => drawCharacter3D(b.x, b.y, b.name, b.age, b.hair, b.shirt, 1, '', b.face, b.expr) }));
-    TOWN_NPCS.forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
+    getTownNpcs().forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
 
     if (state.momAlive) {
       items.push({ y: state.playerY, draw: () => drawCharacter3D(state.playerX, state.playerY, state.momName, state.momAge, state.momHair, state.momShirt, 1.05, state.momHeat >= 70 ? '너무 더워 🥵' : '', state.momFace, state.momExpr) });
