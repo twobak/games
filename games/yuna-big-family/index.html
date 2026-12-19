@@ -1256,9 +1256,8 @@ function openBabyModal() {
     : `🏠 ${house.emoji} ${house.name}: 아이 ${state.kids.length}/${house.maxKids}명 키우는 중`;
   body.appendChild(capNote);
 
-  if (state.husband) {
-    if (!state.pregnant) {
-      const pBtn = document.createElement('button'); pBtn.className = 'mini-btn amber'; pBtn.style.width = '100%';
+  if (!state.pregnant && state.husband) {
+    const pBtn = document.createElement('button'); pBtn.className = 'mini-btn amber'; pBtn.style.width = '100%';
       pBtn.textContent = isMalePlayer() ? '👶 아내와 아기 가지기' : '🤰 스스로 임신 시작하기';
       pBtn.onclick = () => {
         if (houseFull) return showToast(`🏠 ${house.name}은 아이 최대 ${house.maxKids}명까지! 우리 집에서 집을 업그레이드하세요!`);
@@ -1266,8 +1265,9 @@ function openBabyModal() {
         closeModal('act-modal'); saveState(); updateHUD();
         showToast(`🤰 ${state.pregnantFather}님과의 아기가 생겼어요! 하루가 지나면 병원에서 아기를 낳을 수 있어요!`);
       };
-      body.appendChild(pBtn);
-    } else if ((state.pregnantDays || 0) < 1) {
+    body.appendChild(pBtn);
+  } else if (state.pregnant) {
+    if ((state.pregnantDays || 0) < 1) {
       const info = document.createElement('div');
       info.style.cssText = 'text-align:center;color:#db2777;font-weight:800;padding:10px;';
       info.textContent = `🤰 ${state.pregnantFather || '남편'}님의 아이를 임신 중이에요! 밤에 자고 하루가 지나면 아기를 낳을 수 있어요!`;
@@ -1289,6 +1289,14 @@ function openBabyModal() {
       };
       body.appendChild(b);
     }
+    const cancelPregBtn = document.createElement('button'); cancelPregBtn.className = 'mini-btn red'; cancelPregBtn.style.width = '100%';
+    cancelPregBtn.textContent = '❌ 임신 취소하기';
+    cancelPregBtn.onclick = () => {
+      state.pregnant = false; state.pregnantDays = 0; state.pregnantFather = '';
+      closeModal('act-modal'); saveState(); updateHUD();
+      showToast('💨 임신을 취소했어요.');
+    };
+    body.appendChild(cancelPregBtn);
   } else {
     const noH = document.createElement('div');
     noH.style.cssText = 'text-align:center;color:#6b7280;font-size:13px;padding:8px;';
@@ -1349,7 +1357,15 @@ function openFamilyModal() {
   const dadTag = state.pregnantFather ? ` · 아빠: ${state.pregnantFather}` : '';
   const pregText = state.pregnant ? ((state.pregnantDays || 0) >= 1 ? ` · 🤰 출산 가능!${dadTag}` : ` · 🤰 임신 중${dadTag}`) : '';
   momRow.innerHTML = `<div class="item-info"><span class="item-emoji">${state.momHeat >= 70 ? '🥵' : state.pregnant ? '🤰' : '👩'}</span><div><div class="item-name">${state.momName} (${state.momAge}살 · 엄마)${pregText}</div><div class="item-sub">❤️ ${Math.round(state.momHealth)}% · 🌡️더위 ${Math.round(state.momHeat)}% · 🧼청결 ${Math.round(state.momClean)}%</div></div></div>`;
-  if (state.husband && !state.pregnant) {
+  if (state.pregnant) {
+    const cpb = document.createElement('button'); cpb.className = 'mini-btn red'; cpb.textContent = '❌ 임신 취소';
+    cpb.onclick = () => {
+      state.pregnant = false; state.pregnantDays = 0; state.pregnantFather = '';
+      saveState(); updateHUD(); openFamilyModal();
+      showToast('💨 임신을 취소했어요.');
+    };
+    momRow.appendChild(cpb);
+  } else if (state.husband) {
     const pb = document.createElement('button'); pb.className = 'mini-btn amber'; pb.textContent = '🤰 임신하기';
     pb.onclick = () => {
       state.pregnant = true; state.pregnantDays = 0; state.pregnantFather = state.husband.name;
