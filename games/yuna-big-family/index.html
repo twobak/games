@@ -694,10 +694,11 @@ function openArchiveModal() {
       const btns = document.createElement('div'); btns.style.cssText = 'display:flex;gap:4px;flex-shrink:0;';
       const loadBtn = document.createElement('button'); loadBtn.className = 'mini-btn blue'; loadBtn.textContent = '불러오기';
       loadBtn.onclick = () => {
+        archiveCurrentState('불러오기 전 자동 백업');
         Object.assign(state, JSON.parse(JSON.stringify(item.data)));
         syncHusbands();
         saveState(); updateHUD(); closeModal('act-modal');
-        showToast(`📂 '${item.title}' 기록을 다시 불러왔어요!`);
+        showToast(`📂 '${item.title}' 기록을 불러왔어요! (직전 가족도 자동 저장됐어요)`);
       };
       const delBtn = document.createElement('button'); delBtn.className = 'mini-btn red'; delBtn.textContent = '삭제';
       delBtn.onclick = () => {
