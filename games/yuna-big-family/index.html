@@ -956,7 +956,12 @@ function openIncomingProposalModal(b, attempt = 1) {
 function openTownNpcModal(n) {
   const body = document.getElementById('act-body');
   document.getElementById('act-title').textContent = n.kind === 'friend' ? `💖 ${n.name}` : `😠 ${n.name}`;
-  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">${n.kind === 'friend' ? '😊' : '😤'}</span><div><div class="item-name">${n.kind === 'friend' ? '오늘 날씨 어때? 수다 떨자!' : '흥! 길 막지 말고 비켜!'}</div></div></div></div>`;
+  const alreadyMarried = state.husbands.some(h => h.name === n.name);
+  const canMarryNpc = n.kind === 'rival' || n.wasRival || !!n.niceName;
+  const lineText = alreadyMarried
+    ? (n.kind === 'rival' ? '흥! 여보, 오늘도 밥 맛있게 해 줘!' : '여보, 오늘도 사랑해요! 💕')
+    : (n.kind === 'friend' ? '오늘 날씨 어때? 수다 떨자!' : '흥! 길 막지 말고 비켜!');
+  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">${alreadyMarried ? '💑' : n.kind === 'friend' ? '😊' : '😤'}</span><div><div class="item-name">${lineText}</div></div></div></div>`;
 
   if (n.kind === 'friend') {
     const b1 = document.createElement('button');
@@ -972,6 +977,7 @@ function openTownNpcModal(n) {
       if (!consumeOneFlower()) return showToast('🌸 향기 꽃집에서 먼저 꽃을 사 오세요!');
       const oldName = n.name;
       n.kind = 'friend';
+      n.wasRival = true;
       n.expr = 'smile';
       n.name = n.niceName || `착한 ${oldName}`;
       n.shirt = '#34d399';
@@ -990,6 +996,36 @@ function openTownNpcModal(n) {
       showToast(`💐 ${oldName}님이 '${n.name}'(으)로 착해졌어요! 대신 동네에 새 나쁜 사람 '${tpl.name}'이(가) 나타났어요!`);
     };
     body.appendChild(bFlower);
+  }
+  if (canMarryNpc) {
+    if (alreadyMarried) {
+      const mInfo = document.createElement('div');
+      mInfo.style.cssText = 'text-align:center;color:#db2777;font-size:13px;font-weight:700;padding:4px 0;';
+      mInfo.textContent = `💍 이미 결혼한 ${spouseWord()}예요!`;
+      body.appendChild(mInfo);
+    } else {
+      const bMarry = document.createElement('button');
+      bMarry.className = 'mini-btn'; bMarry.style.width = '100%';
+      const isCheating = state.husbands.length > 0;
+      const job = n.kind === 'rival' ? '까칠 이웃' : '착한 이웃';
+      const salary = n.kind === 'rival' ? 18 : 20;
+      bMarry.textContent = isCheating
+        ? `💍 ${n.name}님과 또 결혼하기! (월급 💰+${salary}원 · 바람 🤫)`
+        : `💍 ${n.name}님과 결혼하기! (월급 💰+${salary}원)`;
+      bMarry.onclick = () => {
+        const newH = {
+          name: n.name, age: n.age || 35, health: 100, sickDays: 0, heat: 0,
+          job, salary, hair: n.hair, shirt: n.shirt, face: n.face, expr: n.expr,
+          speech: n.kind === 'rival' ? '흥, 결혼해 줬으니까 잘 해!' : '여보 사랑해!', speechTimer: 160
+        };
+        state.husbands.push(newH);
+        closeModal('act-modal'); saveState(); updateHUD();
+        showToast(isCheating
+          ? `🤫 ${n.name}(${job})과 또 결혼 성공! (${spouseWord()} ${state.husbands.length}명!)`
+          : `💒 ${n.name}(${job})과 결혼 성공!`);
+      };
+      body.appendChild(bMarry);
+    }
   }
   const bFight = document.createElement('button');
   bFight.className = 'mini-btn red'; bFight.style.width = '100%';
@@ -1272,28 +1308,21 @@ function openBabyModal() {
       };
     body.appendChild(pBtn);
   } else if (state.pregnant) {
-    if ((state.pregnantDays || 0) < 1) {
-      const info = document.createElement('div');
-      info.style.cssText = 'text-align:center;color:#db2777;font-weight:800;padding:10px;';
-      info.textContent = `🤰 ${state.pregnantFather || '남편'}님의 아이를 임신 중이에요! 밤에 자고 하루가 지나면 아기를 낳을 수 있어요!`;
-      body.appendChild(info);
-    } else {
-      const b = document.createElement('button'); b.className = 'mini-btn'; b.style.width = '100%';
-      b.textContent = `👶 ${state.pregnantFather || '남편'}님의 아기 낳기 (20원)`;
-      b.onclick = () => {
-        if (state.money < 20) return showToast('💰 20원이 부족해요!');
-        closeModal('act-modal');
-        const def = DEFAULT_KID_NAMES[state.kids.length % DEFAULT_KID_NAMES.length];
-        const dadName = state.pregnantFather || (state.husband ? state.husband.name : '엄마');
-        promptNewBabyName(def, chosen => {
-          state.money -= 20; state.pregnant = false; state.pregnantDays = 0; state.pregnantFather = '';
-          const pal = CHILD_PALETTES[state.kids.length % CHILD_PALETTES.length];
-          state.kids.push({ id: Date.now() + Math.random(), name: chosen, fatherName: dadName, age: 1, mood: 100, health: 100, atSchool: false, hair: pal.hair, shirt: pal.shirt, face: 'round', expr: 'smile', speech: '응애!', speechTimer: 160, sickDays: 0 });
-          saveState(); updateHUD(); showToast(`🎉 ${dadName}님의 새 아기 '${chosen}'(1살)가 태어났어요!`);
-        });
-      };
-      body.appendChild(b);
-    }
+    const b = document.createElement('button'); b.className = 'mini-btn'; b.style.width = '100%';
+    b.textContent = `👶 ${state.pregnantFather || '남편'}님의 아기 낳기 (20원)`;
+    b.onclick = () => {
+      if (state.money < 20) return showToast('💰 20원이 부족해요!');
+      closeModal('act-modal');
+      const def = DEFAULT_KID_NAMES[state.kids.length % DEFAULT_KID_NAMES.length];
+      const dadName = state.pregnantFather || (state.husband ? state.husband.name : '엄마');
+      promptNewBabyName(def, chosen => {
+        state.money -= 20; state.pregnant = false; state.pregnantDays = 0; state.pregnantFather = '';
+        const pal = CHILD_PALETTES[state.kids.length % CHILD_PALETTES.length];
+        state.kids.push({ id: Date.now() + Math.random(), name: chosen, fatherName: dadName, age: 1, mood: 100, health: 100, atSchool: false, hair: pal.hair, shirt: pal.shirt, face: 'round', expr: 'smile', speech: '응애!', speechTimer: 160, sickDays: 0 });
+        saveState(); updateHUD(); showToast(`🎉 ${dadName}님의 새 아기 '${chosen}'(1살)가 태어났어요!`);
+      });
+    };
+    body.appendChild(b);
     const cancelPregBtn = document.createElement('button'); cancelPregBtn.className = 'mini-btn red'; cancelPregBtn.style.width = '100%';
     cancelPregBtn.textContent = '❌ 임신 취소하기';
     cancelPregBtn.onclick = () => {
@@ -1360,7 +1389,7 @@ function openFamilyModal() {
 
   const momRow = document.createElement('div'); momRow.className = 'item-row';
   const dadTag = state.pregnantFather ? ` · 아빠: ${state.pregnantFather}` : '';
-  const pregText = state.pregnant ? ((state.pregnantDays || 0) >= 1 ? ` · 🤰 출산 가능!${dadTag}` : ` · 🤰 임신 중${dadTag}`) : '';
+  const pregText = state.pregnant ? ` · 🤰 출산 가능!${dadTag}` : '';
   momRow.innerHTML = `<div class="item-info"><span class="item-emoji">${state.momHeat >= 70 ? '🥵' : state.pregnant ? '🤰' : '👩'}</span><div><div class="item-name">${state.momName} (${state.momAge}살 · 엄마)${pregText}</div><div class="item-sub">❤️ ${Math.round(state.momHealth)}% · 🌡️더위 ${Math.round(state.momHeat)}% · 🧼청결 ${Math.round(state.momClean)}%</div></div></div>`;
   if (state.pregnant) {
     const cpb = document.createElement('button'); cpb.className = 'mini-btn red'; cpb.textContent = '❌ 임신 취소';
