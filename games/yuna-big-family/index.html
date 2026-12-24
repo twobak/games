@@ -351,15 +351,27 @@ const BACHELORETTES = [
 ];
 
 const DEFAULT_TOWN_NPCS = [
-  { id: 'friend', name: '단짝 수아', age: 27, kind: 'friend', hair: '#9a3412', shirt: '#f472b6', face: 'round', expr: 'wink', x: 640, y: 670, vx: 0.4, vy: -0.3 },
-  { id: 'grumpy', name: '까칠 아저씨', niceName: '다정 아저씨', age: 52, kind: 'rival', hair: '#64748b', shirt: '#475569', face: 'chubby', expr: 'angry', x: 1260, y: 660, vx: -0.45, vy: 0.35 }
+  { id: 'friend', name: '단짝 수아', age: 27, gender: 'F', kind: 'friend', hair: '#9a3412', shirt: '#f472b6', face: 'round', expr: 'wink', x: 640, y: 670, vx: 0.4, vy: -0.3 },
+  { id: 'grumpy', name: '까칠 아저씨', niceName: '다정 아저씨', age: 52, gender: 'M', kind: 'rival', hair: '#64748b', shirt: '#475569', face: 'chubby', expr: 'angry', x: 1260, y: 660, vx: -0.45, vy: 0.35 }
 ];
 const RIVAL_TEMPLATES = [
-  { name: '심술 할머니', niceName: '천사 할머니', age: 68, hair: '#cbd5e1', shirt: '#7c3aed', face: 'round', expr: 'angry' },
-  { name: '투덜 총각', niceName: '친절 총각', age: 31, hair: '#1e293b', shirt: '#0f766e', face: 'oval', expr: 'angry' },
-  { name: '삐짐 아줌마', niceName: '웃음 아줌마', age: 44, hair: '#78350f', shirt: '#be123c', face: 'chubby', expr: 'angry' },
-  { name: '욕심 사장님', niceName: '나눔 사장님', age: 49, hair: '#334155', shirt: '#1d4ed8', face: 'oval', expr: 'angry' }
+  { name: '심술 할머니', niceName: '천사 할머니', age: 68, gender: 'F', hair: '#cbd5e1', shirt: '#7c3aed', face: 'round', expr: 'angry' },
+  { name: '투덜 총각', niceName: '친절 총각', age: 31, gender: 'M', hair: '#1e293b', shirt: '#0f766e', face: 'oval', expr: 'angry' },
+  { name: '삐짐 아줌마', niceName: '웃음 아줌마', age: 44, gender: 'F', hair: '#78350f', shirt: '#be123c', face: 'chubby', expr: 'angry' },
+  { name: '욕심 사장님', niceName: '나눔 사장님', age: 49, gender: 'M', hair: '#334155', shirt: '#1d4ed8', face: 'oval', expr: 'angry' }
 ];
+function inferNpcGender(n) {
+  if (n && (n.gender === 'M' || n.gender === 'F')) return n.gender;
+  const name = (n && n.name) || '';
+  if (/아저씨|총각|사장님|의사|팀장|웨딩/.test(name)) return 'M';
+  return 'F';
+}
+function canMarryGender(npcGender) {
+  return isMalePlayer() ? npcGender === 'F' : npcGender === 'M';
+}
+function isMarriedNpc(p) {
+  return state.husbands.some(h => h.name === p.name || (p.id && h.sourceId === p.id) || (p.niceName && h.name === p.niceName));
+}
 function getTownNpcs() {
   if (!Array.isArray(state.townNpcs) || state.townNpcs.length === 0) {
     state.townNpcs = JSON.parse(JSON.stringify(DEFAULT_TOWN_NPCS));
@@ -382,7 +394,7 @@ const INDOORS = {
   wedding: {
     name: '💒 결혼식장', wallColor: '#f3e8ff', floorColor: '#fae8ff', w: 740, h: 520, exitX: 370, exitY: 475,
     spots: [{ id: 'altar', name: '💍 웨딩 아치', x: 370, y: 165, w: 170, h: 80, color: '#e879f9', action: 'wedding' }],
-    npcs: [{ name: '웨딩 플래너', age: 31, hair: '#4c1d95', shirt: '#c084fc', face: 'oval', expr: 'smile', x: 240, y: 180, line: '멋진 결혼식을 도와드릴게요!' }]
+    npcs: [{ name: '웨딩 플래너', age: 31, gender: 'M', job: '웨딩 플래너', salary: 22, hair: '#4c1d95', shirt: '#c084fc', face: 'oval', expr: 'smile', x: 240, y: 180, line: '멋진 결혼식을 도와드릴게요!' }]
   },
   cafe: {
     name: '☕ 달콤 카페', wallColor: '#fef3c7', floorColor: '#fde68a', w: 760, h: 520, exitX: 380, exitY: 475,
@@ -390,22 +402,22 @@ const INDOORS = {
       { id: 'counter', name: '☕ 주문 카운터 (음료·데이트)', x: 240, y: 170, w: 180, h: 75, color: '#d97706', action: 'cafe' },
       { id: 'table',   name: '🍰 창가 자리',                x: 550, y: 240, w: 120, h: 80, color: '#f59e0b', action: 'cafe' }
     ],
-    npcs: [{ name: '바리스타 민지', age: 24, hair: '#78350f', shirt: '#b45309', face: 'round', expr: 'wink', x: 240, y: 115, line: '시원한 음료로 더위 식히고 가세요!' }]
+    npcs: [{ name: '바리스타 민지', age: 24, gender: 'F', job: '바리스타', salary: 18, hair: '#78350f', shirt: '#b45309', face: 'round', expr: 'wink', x: 240, y: 115, line: '시원한 음료로 더위 식히고 가세요!' }]
   },
   flowershop: {
     name: '🌸 향기 꽃집', wallColor: '#fce7f3', floorColor: '#fff1f2', w: 740, h: 520, exitX: 370, exitY: 475,
     spots: [{ id: 'flowerstand', name: '💐 꽃 진열대 (꽃 사기)', x: 370, y: 180, w: 190, h: 85, color: '#ec4899', action: 'flowershop' }],
-    npcs: [{ name: '플로리스트 하연', age: 26, hair: '#831843', shirt: '#f472b6', face: 'oval', expr: 'smile', x: 230, y: 180, line: '선물할 예쁜 꽃이나 추모 꽃을 골라 보세요!' }]
+    npcs: [{ name: '플로리스트 하연', age: 26, gender: 'F', job: '플로리스트', salary: 19, hair: '#831843', shirt: '#f472b6', face: 'oval', expr: 'smile', x: 230, y: 180, line: '선물할 예쁜 꽃이나 추모 꽃을 골라 보세요!' }]
   },
   kindergarten: {
     name: '🧸 유치원', wallColor: '#fef08a', floorColor: '#fef9c3', w: 760, h: 520, exitX: 380, exitY: 475,
     spots: [{ id: 'kdesk', name: '🎨 김선생님과 등·하원', x: 380, y: 180, w: 180, h: 85, color: '#eab308', action: 'kindergarten' }],
-    npcs: [{ name: '김선생님', age: 29, hair: '#713f12', shirt: '#facc15', face: 'round', expr: 'smile', x: 380, y: 120, line: '아이들 맡기고 어른들끼리 놀다 오세요!' }]
+    npcs: [{ name: '김선생님', age: 29, gender: 'F', job: '유치원 선생님', salary: 21, hair: '#713f12', shirt: '#facc15', face: 'round', expr: 'smile', x: 380, y: 120, line: '아이들 맡기고 어른들끼리 놀다 오세요!' }]
   },
   school: {
     name: '🏫 학교 교실', wallColor: '#ffe4e6', floorColor: '#fef2f2', w: 780, h: 520, exitX: 390, exitY: 475,
     spots: [{ id: 'sdesk', name: '👩‍🏫 이선생님 교탁 (등·하원)', x: 390, y: 175, w: 190, h: 85, color: '#ef4444', action: 'school' }],
-    npcs: [{ name: '이선생님', age: 34, hair: '#1e293b', shirt: '#ef4444', face: 'oval', expr: 'smile', x: 390, y: 115, line: '수업 시작! 15시에 데리러 오시면 됩니다!' }]
+    npcs: [{ name: '이선생님', age: 34, gender: 'F', job: '학교 선생님', salary: 22, hair: '#1e293b', shirt: '#ef4444', face: 'oval', expr: 'smile', x: 390, y: 115, line: '수업 시작! 15시에 데리러 오시면 됩니다!' }]
   },
   hospital: {
     name: '🏥 진짜 종합병원', wallColor: '#e0f2fe', floorColor: '#f8fafc', w: 780, h: 520, exitX: 390, exitY: 475,
@@ -416,14 +428,14 @@ const INDOORS = {
       { id: 'birth', name: '🍼 분만·입양실',        x: 685, y: 295, w: 120, h: 80, color: '#f472b6', action: 'baby' }
     ],
     npcs: [
-      { name: '간호사 수진', age: 27, hair: '#1e293b', shirt: '#93c5fd', face: 'round', expr: 'smile', x: 150, y: 125, line: '접수 먼저 하시고 진료실로 가세요!' },
-      { name: '의사 박선생', age: 38, hair: '#0f172a', shirt: '#ffffff', face: 'oval', expr: 'cool', x: 340, y: 125, line: '어디가 불편하신지 꼼꼼히 진찰해 드릴게요.' }
+      { name: '간호사 수진', age: 27, gender: 'F', job: '간호사', salary: 23, hair: '#1e293b', shirt: '#93c5fd', face: 'round', expr: 'smile', x: 150, y: 125, line: '접수 먼저 하시고 진료실로 가세요!' },
+      { name: '의사 박선생', age: 38, gender: 'M', job: '의사', salary: 30, hair: '#0f172a', shirt: '#ffffff', face: 'oval', expr: 'cool', x: 340, y: 125, line: '어디가 불편하신지 꼼꼼히 진찰해 드릴게요.' }
     ]
   },
   company: {
     name: '🏢 회사', wallColor: '#e2e8f0', floorColor: '#f8fafc', w: 740, h: 520, exitX: 370, exitY: 475,
     spots: [{ id: 'work', name: '💻 내 책상 (일하기 +35원)', x: 370, y: 190, w: 180, h: 85, color: '#3b82f6', action: 'work' }],
-    npcs: [{ name: '팀장님', age: 41, hair: '#334155', shirt: '#64748b', face: 'chubby', expr: 'cool', x: 220, y: 185, line: '오늘도 열심히 일해 봅시다!' }]
+    npcs: [{ name: '팀장님', age: 41, gender: 'M', job: '회사 팀장', salary: 28, hair: '#334155', shirt: '#64748b', face: 'chubby', expr: 'cool', x: 220, y: 185, line: '오늘도 열심히 일해 봅시다!' }]
   },
   funeral: {
     name: '🕊️ 장례식장', wallColor: '#e2e8f0', floorColor: '#f1f5f9', w: 740, h: 520, exitX: 370, exitY: 475,
@@ -834,14 +846,22 @@ function openHomeUpgradeModal() {
 
 function getNearestInteraction() {
   if (state.scene === 'town') {
-    for (const b of getSuitorPool()) if (Math.hypot(b.x - state.playerX, b.y - state.playerY) < 75) return { type: 'bachelor', data: b };
-    for (const n of getTownNpcs()) if (Math.hypot(n.x - state.playerX, n.y - state.playerY) < 75) return { type: 'npc', data: n };
+    for (const b of getSuitorPool()) if (!isMarriedNpc(b) && Math.hypot(b.x - state.playerX, b.y - state.playerY) < 75) return { type: 'bachelor', data: b };
+    for (const n of getTownNpcs()) if (!isMarriedNpc(n) && Math.hypot(n.x - state.playerX, n.y - state.playerY) < 75) return { type: 'npc', data: n };
     return null;
   } else {
     const ind = INDOORS[state.scene];
-    for (const s of ind.spots) if (Math.hypot(s.x - state.playerX, s.y - state.playerY) < 92) return { type: 'spot', data: s };
-    for (const n of ind.npcs) if (Math.hypot(n.x - state.playerX, n.y - state.playerY) < 82) return { type: 'indoor_npc', data: n };
-    return null;
+    let best = null;
+    for (const s of ind.spots) {
+      const d = Math.hypot(s.x - state.playerX, s.y - state.playerY);
+      if (d < 92 && (!best || d < best.d)) best = { type: 'spot', data: s, d };
+    }
+    for (const n of ind.npcs) {
+      if (isMarriedNpc(n)) continue;
+      const d = Math.hypot(n.x - state.playerX, n.y - state.playerY);
+      if (d < 82 && (!best || d < best.d)) best = { type: 'indoor_npc', data: n, d };
+    }
+    return best ? { type: best.type, data: best.data } : null;
   }
 }
 
@@ -853,8 +873,63 @@ function handleContextAction() {
   }
   if (near.type === 'bachelor') openBachelorModal(near.data);
   else if (near.type === 'npc') openTownNpcModal(near.data);
-  else if (near.type === 'indoor_npc') showToast(`${near.data.name}: "${near.data.line}"`);
+  else if (near.type === 'indoor_npc') openIndoorNpcModal(near.data);
   else if (near.type === 'spot') runIndoorSpot(near.data);
+}
+
+function openIndoorNpcModal(n) {
+  if (!state.momAlive) return showToast('🕊️ 장례식장에서 먼저 부활해야 해요!');
+  const body = document.getElementById('act-body');
+  const npcGender = inferNpcGender(n);
+  const gIcon = npcGender === 'M' ? '👨' : '👩';
+  const job = n.job || '동네 직원';
+  const salary = n.salary || 20;
+  const alreadyMarried = isMarriedNpc(n);
+  document.getElementById('act-title').textContent = `${gIcon} ${n.name} (${n.age}살 · ${job})`;
+  body.innerHTML = `<div class="item-row"><div class="item-info"><span class="item-emoji">${alreadyMarried ? '💑' : '💬'}</span><div><div class="item-name">"${alreadyMarried ? '여보, 오늘도 사랑해요! 💕' : n.line}"</div><div class="item-sub">직업: ${job} · 결혼하면 월급 💰+${salary}원</div></div></div></div>`;
+
+  const talkBtn = document.createElement('button');
+  talkBtn.className = 'mini-btn green'; talkBtn.style.width = '100%';
+  talkBtn.textContent = '💬 인사하기 (기분 +10)';
+  talkBtn.onclick = () => {
+    state.momMood = Math.min(100, state.momMood + 10);
+    closeModal('act-modal'); saveState();
+    showToast(`${n.name}: "${n.line}"`);
+  };
+  body.appendChild(talkBtn);
+
+  if (alreadyMarried) {
+    const mInfo = document.createElement('div');
+    mInfo.style.cssText = 'text-align:center;color:#db2777;font-size:13px;font-weight:700;padding:4px 0;';
+    mInfo.textContent = `💍 이미 결혼한 ${spouseWord()}예요!`;
+    body.appendChild(mInfo);
+  } else if (canMarryGender(npcGender)) {
+    const bMarry = document.createElement('button');
+    bMarry.className = 'mini-btn'; bMarry.style.width = '100%';
+    const isCheating = state.husbands.length > 0;
+    bMarry.textContent = isCheating
+      ? `💍 ${n.name}님과 또 결혼하기! (월급 💰+${salary}원 · 바람 🤫)`
+      : `💍 ${n.name}님과 결혼하기! (월급 💰+${salary}원)`;
+    bMarry.onclick = () => {
+      state.husbands.push({
+        sourceId: n.id || n.name,
+        name: n.name, age: n.age || 30, health: 100, sickDays: 0, heat: 0,
+        job, salary, hair: n.hair, shirt: n.shirt, face: n.face, expr: n.expr,
+        speech: '여보 사랑해!', speechTimer: 160
+      });
+      closeModal('act-modal'); saveState(); updateHUD();
+      showToast(isCheating
+        ? `🤫 ${n.name}(${job})과 또 결혼 성공! (${spouseWord()} ${state.husbands.length}명!)`
+        : `💒 ${n.name}(${job})과 결혼 성공!`);
+    };
+    body.appendChild(bMarry);
+  } else {
+    const noInfo = document.createElement('div');
+    noInfo.style.cssText = 'text-align:center;color:#6b7280;font-size:12px;padding:6px 0;';
+    noInfo.textContent = `※ ${isMalePlayer() ? '남자는 여자랑만' : '여자는 남자랑만'} 결혼할 수 있어요!`;
+    body.appendChild(noInfo);
+  }
+  openModal('act-modal');
 }
 
 function openBachelorModal(b) {
@@ -900,7 +975,7 @@ function openBachelorModal(b) {
       const isCheating = state.husbands.length > 0;
       btn.textContent = isCheating ? `💍 ${b.name}님과 또 결혼하기! (바람 🤫)` : `💍 ${b.name}님과 결혼하기!`;
       btn.onclick = () => {
-        const newH = { name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '여보 사랑해!', speechTimer: 160 };
+        const newH = { sourceId: b.id, name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '여보 사랑해!', speechTimer: 160 };
         state.husbands.push(newH);
         closeModal('act-modal'); saveState(); updateHUD();
         showToast(isCheating ? `🤫 ${b.name}(${b.job})과 또 결혼 성공! (${spouseWord()} ${state.husbands.length}명!)` : `💒 ${b.name}(${b.job})과 결혼 성공!`);
@@ -925,7 +1000,7 @@ function openIncomingProposalModal(b, attempt = 1) {
   acceptBtn.className = 'mini-btn'; acceptBtn.style.width = '100%';
   acceptBtn.textContent = `💍 좋아요! ${b.name}님과 결혼할래요! (🌹+1)`;
   acceptBtn.onclick = () => {
-    state.husbands.push({ name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '고마워요 여보! 💕', speechTimer: 180 });
+    state.husbands.push({ sourceId: b.id, name: b.name, age: b.age, health: 100, sickDays: 0, heat: 0, job: b.job, salary: b.salary, hair: b.hair, shirt: b.shirt, face: b.face, expr: b.expr, speech: '고마워요 여보! 💕', speechTimer: 180 });
     state.flowers = state.flowers || { rose: 0, tulip: 0, sunflower: 0, lily: 0 };
     state.flowers.rose = (state.flowers.rose || 0) + 1;
     closeModal('act-modal'); saveState(); updateHUD();
@@ -955,9 +1030,9 @@ function openIncomingProposalModal(b, attempt = 1) {
 
 function openTownNpcModal(n) {
   const body = document.getElementById('act-body');
+  const npcGender = inferNpcGender(n);
   document.getElementById('act-title').textContent = n.kind === 'friend' ? `💖 ${n.name}` : `😠 ${n.name}`;
-  const alreadyMarried = state.husbands.some(h => h.name === n.name);
-  const canMarryNpc = n.kind === 'rival' || n.wasRival || !!n.niceName;
+  const alreadyMarried = isMarriedNpc(n);
   const lineText = alreadyMarried
     ? (n.kind === 'rival' ? '흥! 여보, 오늘도 밥 맛있게 해 줘!' : '여보, 오늘도 사랑해요! 💕')
     : (n.kind === 'friend' ? '오늘 날씨 어때? 수다 떨자!' : '흥! 길 막지 말고 비켜!');
@@ -987,7 +1062,7 @@ function openTownNpcModal(n) {
       const tpl = RIVAL_TEMPLATES[tIdx];
       getTownNpcs().push({
         id: `rival_${Date.now()}`,
-        name: tpl.name, niceName: tpl.niceName, age: tpl.age,
+        name: tpl.name, niceName: tpl.niceName, age: tpl.age, gender: tpl.gender,
         kind: 'rival', hair: tpl.hair, shirt: tpl.shirt, face: tpl.face, expr: tpl.expr,
         x: 350 + Math.random() * 1100, y: 460 + Math.random() * 260,
         vx: (Math.random() < 0.5 ? 1 : -1) * 0.45, vy: (Math.random() < 0.5 ? 1 : -1) * 0.35
@@ -997,35 +1072,39 @@ function openTownNpcModal(n) {
     };
     body.appendChild(bFlower);
   }
-  if (canMarryNpc) {
-    if (alreadyMarried) {
-      const mInfo = document.createElement('div');
-      mInfo.style.cssText = 'text-align:center;color:#db2777;font-size:13px;font-weight:700;padding:4px 0;';
-      mInfo.textContent = `💍 이미 결혼한 ${spouseWord()}예요!`;
-      body.appendChild(mInfo);
-    } else {
-      const bMarry = document.createElement('button');
-      bMarry.className = 'mini-btn'; bMarry.style.width = '100%';
-      const isCheating = state.husbands.length > 0;
-      const job = n.kind === 'rival' ? '까칠 이웃' : '착한 이웃';
-      const salary = n.kind === 'rival' ? 18 : 20;
-      bMarry.textContent = isCheating
-        ? `💍 ${n.name}님과 또 결혼하기! (월급 💰+${salary}원 · 바람 🤫)`
-        : `💍 ${n.name}님과 결혼하기! (월급 💰+${salary}원)`;
-      bMarry.onclick = () => {
-        const newH = {
-          name: n.name, age: n.age || 35, health: 100, sickDays: 0, heat: 0,
-          job, salary, hair: n.hair, shirt: n.shirt, face: n.face, expr: n.expr,
-          speech: n.kind === 'rival' ? '흥, 결혼해 줬으니까 잘 해!' : '여보 사랑해!', speechTimer: 160
-        };
-        state.husbands.push(newH);
-        closeModal('act-modal'); saveState(); updateHUD();
-        showToast(isCheating
-          ? `🤫 ${n.name}(${job})과 또 결혼 성공! (${spouseWord()} ${state.husbands.length}명!)`
-          : `💒 ${n.name}(${job})과 결혼 성공!`);
+  if (alreadyMarried) {
+    const mInfo = document.createElement('div');
+    mInfo.style.cssText = 'text-align:center;color:#db2777;font-size:13px;font-weight:700;padding:4px 0;';
+    mInfo.textContent = `💍 이미 결혼한 ${spouseWord()}예요!`;
+    body.appendChild(mInfo);
+  } else if (canMarryGender(npcGender)) {
+    const bMarry = document.createElement('button');
+    bMarry.className = 'mini-btn'; bMarry.style.width = '100%';
+    const isCheating = state.husbands.length > 0;
+    const job = n.kind === 'rival' ? '까칠 이웃' : '착한 이웃';
+    const salary = n.kind === 'rival' ? 18 : 20;
+    bMarry.textContent = isCheating
+      ? `💍 ${n.name}님과 또 결혼하기! (월급 💰+${salary}원 · 바람 🤫)`
+      : `💍 ${n.name}님과 결혼하기! (월급 💰+${salary}원)`;
+    bMarry.onclick = () => {
+      const newH = {
+        sourceId: n.id || n.name,
+        name: n.name, age: n.age || 35, health: 100, sickDays: 0, heat: 0,
+        job, salary, hair: n.hair, shirt: n.shirt, face: n.face, expr: n.expr,
+        speech: n.kind === 'rival' ? '흥, 결혼해 줬으니까 잘 해!' : '여보 사랑해!', speechTimer: 160
       };
-      body.appendChild(bMarry);
-    }
+      state.husbands.push(newH);
+      closeModal('act-modal'); saveState(); updateHUD();
+      showToast(isCheating
+        ? `🤫 ${n.name}(${job})과 또 결혼 성공! (${spouseWord()} ${state.husbands.length}명!)`
+        : `💒 ${n.name}(${job})과 결혼 성공!`);
+    };
+    body.appendChild(bMarry);
+  } else {
+    const noInfo = document.createElement('div');
+    noInfo.style.cssText = 'text-align:center;color:#6b7280;font-size:12px;padding:6px 0;';
+    noInfo.textContent = `※ ${isMalePlayer() ? '남자는 여자랑만' : '여자는 남자랑만'} 결혼할 수 있어요!`;
+    body.appendChild(noInfo);
   }
   const bFight = document.createElement('button');
   bFight.className = 'mini-btn red'; bFight.style.width = '100%';
@@ -1872,8 +1951,8 @@ function render() {
     });
     TREES.forEach(t => items.push({ y: t.y, draw: () => drawTree25D(t) }));
     STREETLAMPS.forEach(l => items.push({ y: l.y, draw: () => drawLamp25D(l, isNight) }));
-    getSuitorPool().forEach(b => items.push({ y: b.y, draw: () => drawCharacter3D(b.x, b.y, b.name, b.age, b.hair, b.shirt, 1, '', b.face, b.expr) }));
-    getTownNpcs().forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
+    getSuitorPool().filter(b => !isMarriedNpc(b)).forEach(b => items.push({ y: b.y, draw: () => drawCharacter3D(b.x, b.y, b.name, b.age, b.hair, b.shirt, 1, '', b.face, b.expr) }));
+    getTownNpcs().filter(n => !isMarriedNpc(n)).forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
 
     if (state.momAlive) {
       items.push({ y: state.playerY, draw: () => drawCharacter3D(state.playerX, state.playerY, state.momName, state.momAge, state.momHair, state.momShirt, 1.05, state.momHeat >= 70 ? '너무 더워 🥵' : '', state.momFace, state.momExpr) });
@@ -1972,7 +2051,7 @@ function render() {
     ctx.fillText('🚪 밖으로', ind.exitX, ind.exitY + 4);
 
     const items = [];
-    ind.npcs.forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
+    ind.npcs.filter(n => !isMarriedNpc(n)).forEach(n => items.push({ y: n.y, draw: () => drawCharacter3D(n.x, n.y, n.name, n.age, n.hair, n.shirt, 1, '', n.face, n.expr) }));
     if (state.momAlive) {
       items.push({ y: state.playerY, draw: () => drawCharacter3D(state.playerX, state.playerY, state.momName, state.momAge, state.momHair, state.momShirt, 1.05, '', state.momFace, state.momExpr) });
     }
