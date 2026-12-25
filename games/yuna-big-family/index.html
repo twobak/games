@@ -1836,7 +1836,7 @@ function drawCharacter3D(x, y, name, age, hair, shirt, scale = 1, speech = '', f
   ctx.beginPath(); ctx.roundRect(-13, -16, 26, 23, 9); ctx.fill();
   ctx.fillStyle = 'rgba(255,255,255,0.22)';
   ctx.beginPath(); ctx.roundRect(-10, -14, 9, 15, 5); ctx.fill();
-  ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.5; ctx.stroke();
 
   // 3D Head shape
   const rx = face === 'oval' ? 11.5 : (face === 'chubby' ? 15 : 13.5);
@@ -1846,7 +1846,7 @@ function drawCharacter3D(x, y, name, age, hair, shirt, scale = 1, speech = '', f
   headGrad.addColorStop(1, '#fcd34d');
   ctx.fillStyle = headGrad;
   ctx.beginPath(); ctx.ellipse(0, -29, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.stroke();
+  ctx.strokeStyle = 'rgba(0,0,0,0.2)'; ctx.lineWidth = 1.5; ctx.stroke();
 
   // Hair with 3D highlight
   ctx.fillStyle = hair;
