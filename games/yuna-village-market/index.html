@@ -254,6 +254,14 @@
   let camY = WORLD_H / 2 - H / 2;
   let nearShop = null;
 
+  function openModal(title, desc, bodyHtml) {
+    paused = true;
+    document.getElementById('smTitle').textContent = title;
+    document.getElementById('smDesc').innerHTML = desc;
+    document.getElementById('smBody').innerHTML = bodyHtml || '';
+    document.getElementById('shopModal').classList.remove('hidden');
+  }
+
   function addFeed(text) {
     feed.unshift(text);
     if (feed.length > 3) feed.pop();
@@ -381,13 +389,66 @@
     if (s.stock < 1 || !visitor.bag[giveShopId] || visitor.bag[giveShopId] < 1) return false;
     const owner = s.owner ? players.find(pl => pl.id === s.owner) : null;
     const give = shopById(giveShopId);
+    // Permission check! If owner is another player/bot:
+    if (owner && owner.id !== visitor.id) {
+      if (owner.isBot) {
+        // Owner bot decides whether to approve barter based on fair price (+ small kindness chance)
+        const fair = give.price >= s.price - 4;
+        const ok = fair ? Math.random() < 0.8 : Math.random() < 0.35;
+        if (!ok) {
+          addFeed(`❌ ${owner.id}가 교환 거절! (${give.emoji}${give.item} ↔ ${s.emoji}${s.item})`);
+          if (!visitor.isBot) {
+            beep(230, 0.16, 'sawtooth', 0.07);
+            addPopup(owner.x, owner.y - 46, '교환 거절!', '#dc2626');
+            openModal(`❌ ${owner.id}의 거절`, `${owner.id}가 "<b>${give.emoji} ${give.item}</b> 말고 다른 걸로 바꿔 줘!" 라고 했어.`, '');
+          }
+          return false;
+        }
+        addFeed(`✅ ${owner.id}가 교환을 허락했어!`);
+      } else {
+        // Owner is human (me): ask for permission via modal!
+        if (visitor.isBot && !paused) {
+          paused = true;
+          const title = document.getElementById('smTitle');
+          const desc = document.getElementById('smDesc');
+          const body = document.getElementById('smBody');
+          body.innerHTML = '';
+          title.textContent = `💌 ${visitor.id}의 교환 요청!`;
+          desc.innerHTML = `<b>${visitor.id}</b>가 내 ${s.emoji}${s.name}에서<br/><b>${give.emoji} ${give.item}(${give.price}원)</b>을 주고 <b>${s.emoji} ${s.item}(${s.price}원)</b>과 바꾸고 싶대!<br/>허락할래?`;
+          const yes = document.createElement('button');
+          yes.className = 'btn'; yes.type = 'button'; yes.textContent = '✅ 좋아! 교환 허락하기';
+          yes.onclick = () => {
+            if (s.stock > 0 && visitor.bag[giveShopId] > 0) {
+              visitor.bag[giveShopId] -= 1; s.stock -= 1; s.sales += 1;
+              addItem(visitor, s.id, 1); addItem(owner, giveShopId, 1);
+              addFeed(`✅ 교환 허락! ${visitor.id}(${give.emoji}) ↔ 나(${s.emoji}) · 거래량 ${s.sales}`);
+              beep(680, 0.12, 'triangle'); updateHud();
+            }
+            document.getElementById('shopModal').classList.add('hidden');
+            paused = false;
+          };
+          const no = document.createElement('button');
+          no.className = 'btn pink'; no.type = 'button'; no.textContent = '❌ 싫어! 거절하기';
+          no.onclick = () => {
+            addFeed(`❌ 내가 ${visitor.id}의 교환 요청을 거절했어!`);
+            beep(240, 0.12, 'sawtooth', 0.06);
+            document.getElementById('shopModal').classList.add('hidden');
+            paused = false;
+          };
+          body.appendChild(yes); body.appendChild(no);
+          document.getElementById('shopModal').classList.remove('hidden');
+          return false;
+        }
+        return false;
+      }
+    }
     visitor.bag[giveShopId] -= 1;
     s.stock -= 1;
     s.sales += 1;
     addItem(visitor, s.id, 1);
     if (owner) {
       addItem(owner, giveShopId, 1);
-      addFeed(`🔄 교환! ${visitor.id}(${give.emoji}) ↔ ${owner.id}(${s.emoji}) · 거래량 ${s.sales}`);
+      addFeed(`🔄 교환 완료! ${visitor.id}(${give.emoji}) ↔ ${owner.id}(${s.emoji}) · 거래량 ${s.sales}`);
     } else {
       addFeed(`🔄 ${visitor.id}가 ${give.emoji} 주고 ${s.emoji} 교환!`);
     }
@@ -460,8 +521,11 @@
         const bt = document.createElement('button');
         bt.className = 'btn pink'; bt.type = 'button';
         bt.disabled = s.stock < 1;
-        bt.textContent = `🔄 ${g.emoji} ${g.item}(보유 ${cnt})로 교환하기`;
-        bt.onclick = () => { barterItem(me, s, sid); openShopModal(s); };
+        bt.textContent = `🔄 ${g.emoji} ${g.item}(보유 ${cnt})로 교환 요청하기`;
+        bt.onclick = () => {
+          const ok = barterItem(me, s, sid);
+          if (ok) openShopModal(s);
+        };
         body.appendChild(bt);
       });
     }
@@ -617,43 +681,99 @@
     ctx.save();
     ctx.translate(-camX, -camY);
 
-    // Village grass & roads
+    // Village grass & subtle checkered lawn
     ctx.fillStyle = '#86efac';
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.fillStyle = 'rgba(74,222,128,0.45)';
+    for (let gx = 0; gx < WORLD_W; gx += 120) {
+      for (let gy = 0; gy < WORLD_H; gy += 120) {
+        if (((gx + gy) / 120) % 2 === 0) ctx.fillRect(gx, gy, 120, 120);
+      }
+    }
 
-    // Main horizontal street & plaza
+    // Little grass tufts & wildflowers
+    const flowers = ['🌼', '🌷', '🌸', '🍀'];
+    ctx.font = '15px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (let i = 0; i < 28; i++) {
+      const fx = (i * 197 + 60) % (WORLD_W - 80) + 40;
+      const fy = (i % 2 === 0) ? (80 + (i * 37) % 100) : (1020 + (i * 29) % 110);
+      ctx.fillText(flowers[i % flowers.length], fx, fy);
+    }
+
+    // Main horizontal market street & cobblestone plaza
     ctx.fillStyle = '#fef3c7';
     ctx.fillRect(0, 440, WORLD_W, 290);
+    ctx.fillStyle = '#fde68a';
+    for (let sx = 20; sx < WORLD_W; sx += 76) {
+      for (let sy = 456; sy < 720; sy += 58) {
+        roundRect(sx + ((sy / 58) % 2) * 18, sy, 52, 28, 8);
+        ctx.fill();
+      }
+    }
     ctx.strokeStyle = '#d97706';
     ctx.lineWidth = 4;
     ctx.strokeRect(0, 440, WORLD_W, 290);
 
-    // Crosswalks / stepping stones
+    // Crosswalks / paths to each shop
     ctx.fillStyle = '#fde68a';
     for (let x = 240; x <= 1440; x += 400) {
-      ctx.fillRect(x - 36, 330, 72, 110);
-      ctx.fillRect(x - 36, 730, 72, 100);
+      ctx.fillRect(x - 42, 315, 84, 125);
+      ctx.fillRect(x - 42, 730, 84, 100);
     }
 
-    // Center fountain
-    ctx.fillStyle = '#7dd3fc';
-    ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(840, 585, 48, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e0f2fe';
-    ctx.beginPath(); ctx.arc(840, 585, 22, 0, Math.PI * 2); ctx.fill();
+    // Festival bunting flags across the plaza!
+    const flagColors = ['#fb7185', '#facc15', '#38bdf8', '#a78bfa', '#4ade80'];
+    ctx.strokeStyle = '#78350f'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(40, 452); ctx.quadraticCurveTo(WORLD_W / 2, 488, WORLD_W - 40, 452); ctx.stroke();
+    for (let i = 0; i < 24; i++) {
+      const fx = 60 + i * 68;
+      const fy = 456 + Math.sin((i / 23) * Math.PI) * 18;
+      ctx.fillStyle = flagColors[i % flagColors.length];
+      ctx.beginPath();
+      ctx.moveTo(fx - 10, fy); ctx.lineTo(fx + 10, fy); ctx.lineTo(fx, fy + 20);
+      ctx.closePath(); ctx.fill();
+    }
 
-    // Trees
+    // Park benches & streetlamps along plaza
+    for (const bx of [440, 1240]) {
+      // Bench
+      ctx.fillStyle = '#92400e'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2.5;
+      roundRect(bx - 38, 565, 76, 18, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b45309';
+      roundRect(bx - 34, 551, 68, 13, 4); ctx.fill(); ctx.stroke();
+    }
+    for (const lx of [160, 560, 960, 1360, 1580]) {
+      ctx.fillStyle = '#334155'; ctx.fillRect(lx - 4, 412, 8, 46);
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath(); ctx.arc(lx, 410, 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(254,240,138,0.28)';
+      ctx.beginPath(); ctx.arc(lx, 410, 22, 0, Math.PI * 2); ctx.fill();
+    }
+
+    // Center animated fountain
+    const nowT = performance.now() * 0.002;
+    ctx.fillStyle = '#94a3b8'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(840, 585, 62, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath(); ctx.arc(840, 585, 50, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.arc(840, 585, 16 + (nowT * 14) % 28, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = '#e0f2fe';
+    ctx.beginPath(); ctx.arc(840, 585, 18, 0, Math.PI * 2); ctx.fill();
+
+    // Lush layered trees
     for (const [tx, ty] of TREES) {
+      ctx.fillStyle = 'rgba(30,41,59,0.16)';
+      ctx.beginPath(); ctx.ellipse(tx, ty + 34, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#92400e';
       ctx.fillRect(tx - 8, ty + 6, 16, 28);
-      ctx.fillStyle = '#22c55e';
-      ctx.strokeStyle = '#1e293b';
-      ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(tx, ty - 6, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#16a34a'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(tx, ty - 6, 32, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4ade80';
+      ctx.beginPath(); ctx.arc(tx - 9, ty - 14, 15, 0, Math.PI * 2); ctx.fill();
     }
 
-    // Shops / Farms
+    // Shops / Farms with striped awnings & outside display crates!
     for (const s of shops) {
       const bx = s.x - 95, by = s.y - 68, bw = 190, bh = 136;
       // Shadow
@@ -664,21 +784,51 @@
       ctx.strokeStyle = '#1e293b';
       ctx.lineWidth = 3.5;
       roundRect(bx, by, bw, bh, 18); ctx.fill(); ctx.stroke();
-      // Roof
+      // Door & window
+      ctx.fillStyle = '#fefce8';
+      roundRect(s.x - 66, s.y - 4, 38, 36, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#b45309';
+      roundRect(s.x + 28, s.y - 4, 36, 70, 8); ctx.fill(); ctx.stroke();
+      // Striped Roof / Awning
       ctx.fillStyle = s.roof;
-      roundRect(bx - 6, by - 14, bw + 12, 42, 14); ctx.fill(); ctx.stroke();
+      roundRect(bx - 8, by - 16, bw + 16, 44, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.28)';
+      for (let ax = bx + 6; ax < bx + bw - 10; ax += 32) {
+        ctx.fillRect(ax, by - 13, 14, 38);
+      }
       // Emoji & label
       ctx.font = '32px sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(s.emoji, s.x, s.y + 8);
+      ctx.fillText(s.emoji, s.x - 4, s.y + 8);
       ctx.fillStyle = '#fff';
       ctx.font = 'bold 16px Jua, Pretendard, sans-serif';
-      ctx.fillText(s.name, s.x, by + 7);
+      ctx.fillText(s.name, s.x, by + 6);
       // Owner badge & stock/sales
+      ctx.fillStyle = '#ffffff';
+      roundRect(s.x - 86, s.y + 34, 172, 26, 10); ctx.fill();
+      ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#1e293b';
-      ctx.font = 'bold 12.5px Jua, Pretendard, sans-serif';
+      ctx.font = 'bold 12px Jua, Pretendard, sans-serif';
       const ownerTxt = s.owner ? `${s.owner} 가게` : `빈 가게 ${SHOP_BUY_COST}원`;
-      ctx.fillText(`${ownerTxt} · 재고${s.stock} · 판매${s.sales}`, s.x, s.y + 48);
+      ctx.fillText(`${ownerTxt} · 재고${s.stock} · 판매${s.sales}`, s.x, s.y + 47);
+
+      // Display crate showing actual stock outside!
+      if (s.stock > 0) {
+        const showN = Math.min(4, s.stock);
+        ctx.font = '18px sans-serif';
+        for (let k = 0; k < showN; k++) {
+          ctx.fillText(s.emoji, s.x - 56 + k * 20, s.y + 84);
+        }
+      }
+    }
+
+    // Floating butterflies & flower petals for cozy life!
+    const btNow = performance.now() * 0.001;
+    ctx.font = '18px sans-serif';
+    for (let i = 0; i < 6; i++) {
+      const fx = ((i * 290 + btNow * (24 + i * 5)) % WORLD_W);
+      const fy = 400 + Math.sin(btNow * 1.8 + i) * 190 + (i % 2) * 180;
+      ctx.fillText(i % 2 === 0 ? '🦋' : '🌸', fx, fy);
     }
 
     // Characters sorted by y
