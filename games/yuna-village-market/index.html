@@ -652,8 +652,8 @@
     } else if (nearShop) {
       // Enter directly INSIDE the shop (ROBLOX style)!
       indoorShop = nearShop;
-      me.x = W / 2; me.y = H * 0.72;
-      say(me, `${nearShop.name} 왔다!`, 1.8);
+      me.x = W / 2; me.y = nearShop.owner ? H * 0.72 : H * 0.54;
+      say(me, nearShop.owner ? `${nearShop.name} 왔다!` : `살까? 🏪`, 1.8);
       beep(540, 0.1, 'triangle');
     }
   };
@@ -794,7 +794,9 @@
         if (b.waitTimer <= 0) {
           const ts = shopById(b.targetShopId);
           if (ts) {
-            if (!ts.owner && !b.shopId && b.coins >= SHOP_BUY_COST) buyShop(b, ts);
+            const freeCount = shops.filter(sh => !sh.owner).length;
+            const reserveForMe = !players[0].shopId && freeCount <= 2;
+            if (!ts.owner && !b.shopId && b.coins >= SHOP_BUY_COST && !reserveForMe) buyShop(b, ts);
             else if (ts.owner === b.id) { ts.stock += 2; addItem(b, ts.id, 1); if (ts.stock > 2) { ts.stock--; ts.sales++; b.coins += itemPrice(ts); } }
             else if (ts.stock > 0 && b.coins >= itemPrice(ts)) buyItem(b, ts);
             else if (ts.stock > 0) {
@@ -842,19 +844,19 @@
     const nbtn = document.getElementById('nearBtn');
     if (indoorShop) {
       nearTarget = null;
-      if (Math.hypot(me.x - W / 2, me.y - H * 0.38) < 120) {
+      if (me.y < H * 0.64) {
         nearTarget = 'counter';
         nb.style.display = 'block';
-        nbtn.textContent = indoorShop.owner === me.id ? '💵 계산대·진열·레벨업 열기' : '🛒 계산대 보기 (구매·흥정·교환)';
-      } else if (me.y > H * 0.68) {
+        nbtn.textContent = !indoorShop.owner
+          ? `🏪 ${SHOP_BUY_COST}원으로 이 가게 사기!`
+          : indoorShop.owner === me.id ? '💵 계산대·진열·레벨업 열기' : '🛒 계산대 보기 (구매·흥정·교환)';
+      } else {
         nearTarget = 'exit';
         nb.style.display = 'block';
         nbtn.textContent = '🚪 마을로 나가기';
-      } else {
-        nb.style.display = 'none';
       }
     } else {
-      nearShop = null; let bestD = 135;
+      nearShop = null; let bestD = 165;
       for (const s of shops) {
         const d = Math.hypot(me.x - s.x, me.y - (s.y + 72));
         if (d < bestD) { bestD = d; nearShop = s; }
