@@ -277,6 +277,10 @@
   const WORLD_H = 1180;
   const SHOP_BUY_COST = 40;
   const PLAYER_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  const BOT_NAMES = { B: '민지', C: '지우', D: '서준', E: '하은', F: '도윤', G: '수아', H: '예준' };
+  function dispName(p) { return p ? (p.name || BOT_NAMES[p.id] || p.id) : ''; }
+  function dispOwner(oid) { const p = playerById(oid); return p ? dispName(p) : oid; }
+
   const COLORS = {
     A: '#ef4444', B: '#3b82f6', C: '#10b981', D: '#a855f7',
     E: '#f97316', F: '#ec4899', G: '#06b6d4', H: '#65a30d'
@@ -601,7 +605,7 @@
     const curPrice = itemPrice(s);
     document.getElementById('smTitle').textContent = `${s.emoji} ${s.name} Lv.${s.level}`;
     document.getElementById('smDesc').innerHTML = owner
-      ? `주인: <b style="color:${COLORS[owner.id]}">${owner.id}${owner.isBot ? '(컴)' : '(나)'}</b> · ${s.item} <b>${curPrice}원</b> · 재고 <b>${s.stock}</b> · 판매 <b>${s.sales}</b>`
+      ? `주인: <b style="color:${COLORS[owner.id]}">${dispName(owner)}${owner.isBot ? '(컴)' : ''}</b> · ${s.item} <b>${curPrice}원</b> · 재고 <b>${s.stock}</b> · 판매 <b>${s.sales}</b>`
       : `<b>빈 가게·밭!</b> 구매가 <b>${SHOP_BUY_COST}원</b>`;
 
     if (!owner) {
@@ -974,7 +978,7 @@
     document.getElementById('pmList').innerHTML = players.map(p => {
       const sh = p.shopId ? shopById(p.shopId) : null;
       return `<div class="player-row">
-        <span><b style="color:${COLORS[p.id]}">${p.id}</b> ${p.isBot ? '🤖 컴' : '👤 나'}</span>
+        <span><b style="color:${COLORS[p.id]}">${dispName(p)}</b> ${p.isBot ? '🤖' : '👤'}</span>
         <span>${sh ? sh.emoji + sh.name + ' Lv.' + sh.level : '가게 없음'} · 🪙${p.coins}</span>
       </div>`;
     }).join('');
@@ -1034,7 +1038,10 @@
     initWorld();
     players[0].name = myNick;
     players[0].isBot = false;
-    for (let i = 1; i < players.length; i++) players[i].isBot = true;
+    for (let i = 1; i < players.length; i++) {
+      players[i].isBot = true;
+      players[i].name = BOT_NAMES[players[i].id] || players[i].id;
+    }
     connectMultiplayerIfAvailable();
     running = true; paused = false;
     addFeed(`🎉 ${myNick} 입장! 100원으로 마을에서 놀아 봐!`);
@@ -1180,9 +1187,9 @@
       } else if (nearShop) {
         nb.style.display = 'block';
         nbtn.textContent = nearShop.owner === me.id
-          ? `${nearShop.emoji} 내 ${nearShop.name} 들어가기`
+          ? `${nearShop.emoji} ${me.name}의 ${nearShop.name} 들어가기`
           : nearShop.owner
-            ? `${nearShop.emoji} ${nearShop.owner}의 ${nearShop.name} 들어가기`
+            ? `${nearShop.emoji} ${dispOwner(nearShop.owner)}의 ${nearShop.name} 들어가기`
             : `${nearShop.emoji} ${nearShop.name} 들어가기 (${SHOP_BUY_COST}원)`;
       } else nb.style.display = 'none';
 
@@ -1286,7 +1293,7 @@
       const pObj = PETS.find(x => x.id === myPet);
       ctx.font = '26px sans-serif'; ctx.fillText(pObj.emoji, petPos.x, petPos.y);
     }
-    drawChar(players[0], players[0].x, players[0].y, 'A(나)');
+    drawChar(players[0], players[0].x, players[0].y, dispName(players[0]));
   }
 
   function draw() {
@@ -1409,7 +1416,7 @@
     }
 
     // Characters + VIP + my Pet!
-    const drawList = [...players.map(p => ({ y: p.y, fn: () => drawChar(p, p.x, p.y, p.isBot ? p.id : 'A(나)') }))];
+    const drawList = [...players.map(p => ({ y: p.y, fn: () => drawChar(p, p.x, p.y, dispName(p)) }))];
     drawList.push({ y: vip.y, fn: () => drawChar({ ...vip, id: 'V', hat: 'crown' }, vip.x, vip.y, 'VIP', '#f59e0b') });
     if (myPet !== 'none') {
       const pObj = PETS.find(x => x.id === myPet);
