@@ -95,6 +95,18 @@
       "title_th": "ตลาดหมู่บ้านแตงโมมันฝรั่ง",
       "description_th": "ทอยลูกเต๋าเลือกร้านค้า เดินซื้อขาย แลกเปลี่ยนสินค้า และสะสมยอดขายในตลาดหมู่บ้าน",
       "tint": "#dcfce7"
+    },
+    {
+      "slug": "yunu-harry-maze",
+      "title": "윤우의 해리포터 3D 마법 미로",
+      "author": "yunu",
+      "emoji": "🏆",
+      "description": "2~4인 분할 화면 1인칭 3D 미로에서 우승컵을 먼저 잡는 마법 대결",
+      "title_en": "Yunu's Harry Potter 3D Magic Maze",
+      "description_en": "A 2–4 player split-screen 3D maze race: cast spells and grab the cup first",
+      "title_th": "เขาวงกตเวทมนตร์ 3 มิติ แฮร์รี่ พอตเตอร์ของยูนู",
+      "description_th": "เกมเวทมนตร์เขาวงกต 3 มิติ แบ่งหน้าจอ 2–4 คน ชิงถ้วยรางวัลก่อนใคร",
+      "tint": "#e8dcff"
     }
   ]
 }
