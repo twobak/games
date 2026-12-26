@@ -184,7 +184,12 @@
         • 🐶 <b>따라오는 펫</b>(강아지·고양이·토끼) & 🛴 <b>킥보드·자전거</b> & 모자 꾸미기!<br/>
         • 모두 <b>100원</b> 시작! 빈자리는 컴퓨터 B~H가 알아서 돌아다녀!
       </div>
-      <button class="btn" id="startBtn" type="button" style="font-size:19px;">🏪 100원 받고 마을 입장!</button>
+      <div style="margin:10px 0 8px;">
+        <input id="nickInput" type="text" maxlength="10" placeholder="내 이름 쓰기 (예: 윤아, 병도)"
+          style="width:100%;padding:11px 14px;border:3px solid var(--ink);border-radius:14px;font-family:inherit;font-size:17px;text-align:center;outline:none;background:#fefce8;">
+      </div>
+      <div id="mpStatus" style="font-size:12px;color:#475569;margin-bottom:8px;">🌐 온라인 연결 대기 중 (이름은 게임에 바로 표시돼!)</div>
+      <button class="btn" id="startBtn" type="button" style="font-size:19px;">🏪 이 이름으로 마을 입장!</button>
     </div>
   </div>
 
@@ -381,7 +386,9 @@
   function addFeed(text) {
     feed.unshift(text);
     if (feed.length > 2) feed.pop();
-    document.getElementById('topInfo').innerHTML = feed.map(t => `<div class="feed-line">${t}</div>`).join('');
+    const ti = document.getElementById('topInfo');
+    ti.style.top = '106px';
+    ti.innerHTML = feed.map(t => `<div class="feed-line">${t}</div>`).join('');
   }
   function addPopup(x, y, text, color = '#1e293b') {
     popups.push({ x, y, text, color, life: 1.5 });
@@ -974,7 +981,64 @@
     document.getElementById('playersModal').classList.remove('hidden');
   };
   document.getElementById('pmClose').onclick = () => { document.getElementById('playersModal').classList.add('hidden'); paused = false; };
-  document.getElementById('startBtn').onclick = () => { document.getElementById('startOverlay').classList.add('hidden'); initWorld(); running = true; paused = false; };
+  let myNick = '윤아';
+  let mpSocket = null;
+  let lastSyncSent = 0;
+  function connectMultiplayerIfAvailable() {
+    const url = window.VILLAGE_WS_URL || (location.hostname.endsWith('twobak.com') ? `wss://${location.host}/ws/yuna-village-market` : null);
+    const st = document.getElementById('mpStatus');
+    if (!url || !window.WebSocket) return;
+    try {
+      mpSocket = new WebSocket(url);
+      mpSocket.onopen = () => {
+        if (st) st.textContent = '🟢 실시간 온라인 연결됨! 친구랑 같이 움직여!';
+        mpSocket.send(JSON.stringify({ type: 'join', name: myNick }));
+      };
+      mpSocket.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === 'state' && Array.isArray(msg.players)) {
+            msg.players.forEach((rp) => {
+              if (rp.name === myNick) return;
+              let slot = players.find((p, i) => i > 0 && p.name === rp.name);
+              if (!slot) slot = players.find((p, i) => i > 0 && p.isBot);
+              if (!slot) return;
+              slot.isBot = false;
+              slot.name = rp.name;
+              slot.x = rp.x; slot.y = rp.y;
+              if (typeof rp.coins === 'number') slot.coins = rp.coins;
+              if (rp.hat) slot.hat = rp.hat;
+              if (rp.pet) slot.pet = rp.pet;
+              if (rp.ride) slot.ride = rp.ride;
+            });
+          } else if (msg.type === 'say' && msg.name !== myNick) {
+            const target = players.find(p => p.name === msg.name);
+            if (target) say(target, msg.text, 2.2);
+          }
+        } catch {}
+      };
+      mpSocket.onerror = () => { if (st) st.textContent = '🟡 오프라인 연습 모드 (아빠가 서버 열면 자동 온라인!)'; };
+    } catch {}
+  }
+
+  try {
+    const saved = localStorage.getItem('yuna_village_nick');
+    if (saved && document.getElementById('nickInput')) document.getElementById('nickInput').value = saved;
+  } catch {}
+
+  document.getElementById('startBtn').onclick = () => {
+    const rawNick = (document.getElementById('nickInput')?.value || '').trim();
+    myNick = rawNick || '윤아';
+    try { localStorage.setItem('yuna_village_nick', myNick); } catch {}
+    document.getElementById('startOverlay').classList.add('hidden');
+    initWorld();
+    players[0].name = myNick;
+    players[0].isBot = false;
+    for (let i = 1; i < players.length; i++) players[i].isBot = true;
+    connectMultiplayerIfAvailable();
+    running = true; paused = false;
+    addFeed(`🎉 ${myNick} 입장! 100원으로 마을에서 놀아 봐!`);
+  };
 
   // ---- Update loop ----
   function update(dt) {
@@ -1008,9 +1072,18 @@
     }
     if (vip.bubbleTimer > 0) vip.bubbleTimer -= dt;
 
-    // Bots B~H walk autonomously
+    if (mpSocket && mpSocket.readyState === 1) {
+      const nowMs = performance.now();
+      if (nowMs - lastSyncSent > 80) {
+        lastSyncSent = nowMs;
+        mpSocket.send(JSON.stringify({ type: 'move', name: me.name, x: Math.round(me.x), y: Math.round(me.y), coins: me.coins, hat: myHat, pet: myPet, ride: myRide }));
+      }
+    }
+
+    // Bots B~H walk autonomously (skip slots taken by real online players!)
     for (let i = 1; i < players.length; i++) {
       const b = players[i];
+      if (!b.isBot) continue;
       if (!b.targetShopId) {
         if (!b.shopId) {
           const free = shops.filter(s => !s.owner);
