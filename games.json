@@ -71,6 +71,18 @@
       "title_th": "เกมโฟนิกส์ความเร็ววันศุกร์",
       "description_th": "ดูภาพแล้วตอบคำศัพท์ภาษาอังกฤษให้ไว",
       "tint": "#fff4c9"
+    },
+    {
+      "slug": "yuna-level-jump",
+      "title": "레벨 업다운 점프!",
+      "author": "yuna",
+      "emoji": "🦘",
+      "description": "점프로 올라가고 내려가며 코인을 모아 레벨업하는 게임",
+      "title_en": "Level Up-Down Jump!",
+      "description_en": "Jump up and drop down to collect coins and level up",
+      "title_th": "กระโดดขึ้นลงเลเวลอัป!",
+      "description_th": "กระโดดขึ้นลง เก็บเหรียญเพื่อเพิ่มเลเวล",
+      "tint": "#d6efff"
     }
   ]
 }

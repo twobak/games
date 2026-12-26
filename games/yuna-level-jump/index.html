@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>레벨 업다운 점프!</title>
+<style>
+  :root {
+    --ink: #1e293b;
+    --bg1: #bae6fd;
+    --bg2: #fef9c3;
+    --safe: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --boss: #9333ea;
+    --coin: #fbbf24;
+    --card: rgba(255,255,255,0.92);
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+    font-family: 'Jua', 'Pretendard', system-ui, sans-serif;
+    background: #38bdf8;
+    color: var(--ink);
+    touch-action: none;
+  }
+  #wrap {
+    position: relative; width: 100%; height: 100%;
+    max-width: 720px; margin: 0 auto;
+    overflow: hidden;
+    background: linear-gradient(180deg, #7dd3fc 0%, #e0f2fe 55%, #fef3c7 100%);
+  }
+  canvas {
+    display: block; width: 100%; height: 100%;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: calc(env(safe-area-inset-top, 10px) + 8px) 12px 6px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    pointer-events: none; z-index: 10;
+  }
+  .pill {
+    pointer-events: auto;
+    background: var(--card);
+    border: 2.5px solid var(--ink);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-size: 16px; line-height: 1.1;
+    display: flex; align-items: center; gap: 5px;
+    box-shadow: 0 3px 0 rgba(30,41,59,0.22);
+    white-space: nowrap;
+  }
+  .pill-lv { background: #fef08a; }
+  .pill-coin { background: #fde68a; }
+  .pill-hp { background: #ffe4e6; font-size: 15px; letter-spacing: 1px; }
+  .hud-left, .hud-right { display: flex; align-items: center; gap: 6px; }
+  #shopBtn {
+    pointer-events: auto;
+    background: #c4b5fd; border: 2.5px solid var(--ink); border-radius: 999px;
+    padding: 5px 11px; font-family: inherit; font-size: 15px; color: var(--ink);
+    box-shadow: 0 3px 0 rgba(30,41,59,0.22); cursor: pointer;
+    min-height: 36px;
+  }
+  #shopBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(30,41,59,0.22); }
+
+  /* XP bar */
+  #xpWrap {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 10px) + 52px);
+    left: 12px; right: 12px;
+    height: 12px; background: rgba(255,255,255,0.75);
+    border: 2px solid var(--ink); border-radius: 999px;
+    overflow: hidden; pointer-events: none; z-index: 10;
+  }
+  #xpBar {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #4ade80, #22c55e, #facc15);
+    transition: width 0.15s ease;
+  }
+  #stageLabel {
+    position: absolute;
+    top: calc(env(safe-area-inset-top, 10px) + 69px);
+    left: 14px;
+    font-size: 13px; color: var(--ink);
+    background: rgba(255,255,255,0.82);
+    border: 1.5px solid var(--ink);
+    border-radius: 999px;
+    padding: 2px 9px;
+    pointer-events: none; z-index: 10;
+  }
+
+  /* Bottom touch controls */
+  #controls {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    padding: 8px 14px calc(env(safe-area-inset-bottom, 12px) + 12px);
+    display: flex; justify-content: space-between; align-items: flex-end;
+    pointer-events: none; z-index: 12;
+  }
+  .pad-row { display: flex; gap: 10px; pointer-events: auto; }
+  .ctrl-btn {
+    width: 62px; height: 62px; border-radius: 20px;
+    border: 3px solid var(--ink);
+    background: rgba(255,255,255,0.9);
+    box-shadow: 0 5px 0 rgba(30,41,59,0.28);
+    font-family: inherit; font-size: 26px; color: var(--ink);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    line-height: 1; cursor: pointer;
+    touch-action: manipulation;
+  }
+  .ctrl-btn span { font-size: 11px; margin-top: 2px; }
+  .ctrl-btn.up { background: #bbf7d0; }
+  .ctrl-btn.down { background: #fed7aa; }
+  .ctrl-btn:active, .ctrl-btn.pressed {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 rgba(30,41,59,0.28);
+    filter: brightness(0.95);
+  }
+
+  /* Overlays */
+  .overlay {
+    position: absolute; inset: 0;
+    background: rgba(15, 23, 42, 0.55);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px; z-index: 30;
+  }
+  .overlay.hidden { display: none; }
+  .panel {
+    width: 100%; max-width: 340px;
+    background: #fffdf7;
+    border: 4px solid var(--ink);
+    border-radius: 28px;
+    padding: 22px 18px 18px;
+    text-align: center;
+    box-shadow: 0 8px 0 rgba(15,23,42,0.3);
+    max-height: 88vh; overflow-y: auto;
+  }
+  .panel h1 { margin: 0 0 8px; font-size: 28px; line-height: 1.15; }
+  .panel p { margin: 6px 0; font-size: 15px; line-height: 1.4; }
+  .rule-box {
+    background: #f1f5f9; border: 2px solid var(--ink); border-radius: 16px;
+    padding: 10px 12px; margin: 12px 0; text-align: left; font-size: 14px; line-height: 1.5;
+  }
+  .badge {
+    display: inline-block; padding: 1px 7px; border-radius: 999px;
+    font-size: 12px; color: #fff; border: 1.5px solid var(--ink);
+    margin: 0 2px; vertical-align: middle;
+  }
+  .badge-safe { background: var(--safe); }
+  .badge-danger { background: var(--danger); }
+  .badge-boss { background: var(--boss); }
+  .big-btn {
+    width: 100%; margin-top: 10px;
+    background: #4ade80; border: 3px solid var(--ink); border-radius: 18px;
+    padding: 13px 16px; font-family: inherit; font-size: 21px; color: var(--ink);
+    box-shadow: 0 5px 0 rgba(30,41,59,0.28); cursor: pointer;
+    min-height: 52px;
+  }
+  .big-btn:active { transform: translateY(3px); box-shadow: 0 2px 0 rgba(30,41,59,0.28); }
+  .sub-btn {
+    width: 100%; margin-top: 8px;
+    background: #e2e8f0; border: 2.5px solid var(--ink); border-radius: 14px;
+    padding: 10px 14px; font-family: inherit; font-size: 16px; color: var(--ink);
+    box-shadow: 0 3px 0 rgba(30,41,59,0.2); cursor: pointer; min-height: 44px;
+  }
+  .shop-grid {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0;
+  }
+  .shop-item {
+    border: 2.5px solid var(--ink); border-radius: 16px; padding: 10px 8px;
+    background: #fff; cursor: pointer; font-family: inherit; color: var(--ink);
+    box-shadow: 0 3px 0 rgba(30,41,59,0.18);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    font-size: 14px;
+  }
+  .shop-item.selected { background: #dcfce7; }
+  .shop-item .swatch {
+    width: 34px; height: 34px; border-radius: 50%; border: 2.5px solid var(--ink);
+  }
+  .shop-item:active { transform: translateY(2px); }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div class="hud-left">
+      <div class="pill pill-lv">⭐ LV.<span id="lvTxt">1</span></div>
+      <div class="pill pill-hp" id="hpTxt">❤️❤️❤️❤️❤️</div>
+    </div>
+    <div class="hud-right">
+      <div class="pill pill-coin">🪙 <span id="coinTxt">0</span></div>
+      <button id="shopBtn" type="button">상점</button>
+    </div>
+  </div>
+  <div id="xpWrap"><div id="xpBar"></div></div>
+  <div id="stageLabel">목표: 1층 · 최고 <span id="bestTxt">0</span></div>
+
+  <div id="controls">
+    <div class="pad-row">
+      <button class="ctrl-btn" id="btnLeft" type="button">◀<span>왼쪽</span></button>
+      <button class="ctrl-btn" id="btnRight" type="button">▶<span>오른쪽</span></button>
+    </div>
+    <div class="pad-row">
+      <button class="ctrl-btn down" id="btnDown" type="button">▼<span>내려감</span></button>
+      <button class="ctrl-btn up" id="btnUp" type="button">▲<span>점프</span></button>
+    </div>
+  </div>
+
+  <!-- Start screen -->
+  <div class="overlay" id="startOverlay">
+    <div class="panel">
+      <h1>🦘 레벨 업다운 점프!</h1>
+      <p>위로 올라가고 아래로 내려가면서 코인을 모아!</p>
+      <div class="rule-box">
+        <div>• <span class="badge badge-safe">LV.1</span> 내 레벨과 같거나 낮은 발판은 <b>안전!</b></div>
+        <div>• <span class="badge badge-danger">LV.5</span> <span class="badge badge-boss">LV.100</span> 내 레벨보다 높은 발판을 밟으면 <b>체력이 떨어져!</b></div>
+        <div>• 🪙 코인을 모으면 레벨업해서 더 높은 발판도 갈 수 있어!</div>
+        <div>• <b>▲ 점프</b>로 위로, <b>▼ 내려감</b>으로 아래층으로 쏙!</div>
+      </div>
+      <button class="big-btn" id="startBtn" type="button">게임 시작!</button>
+    </div>
+  </div>
+
+  <!-- Game over -->
+  <div class="overlay hidden" id="overOverlay">
+    <div class="panel">
+      <h1 id="overTitle">아야! 체력 끝!</h1>
+      <p id="overDesc">높은 레벨 발판에 닿았어!</p>
+      <div class="rule-box" style="text-align:center;">
+        <div>이번 코인: <b id="runCoinsTxt">0</b>개</div>
+        <div>도달 레벨: <b>LV.<span id="runLvTxt">1</span></b></div>
+        <div>도달 층수: <b id="runFloorTxt">1</b>층 (최고 <b id="overBestTxt">0</b>층)</div>
+      </div>
+      <button class="big-btn" id="retryBtn" type="button">다시 도전!</button>
+      <button class="sub-btn" id="overShopBtn" type="button">코인으로 스킨·하트 사기</button>
+    </div>
+  </div>
+
+  <!-- Shop -->
+  <div class="overlay hidden" id="shopOverlay">
+    <div class="panel">
+      <h1>🛍️ 코인 상점</h1>
+      <p>내 코인: <b>🪙 <span id="shopCoinTxt">0</span></b></p>
+      <div class="shop-grid" id="shopGrid"></div>
+      <button class="big-btn" id="buyHeartBtn" type="button" style="background:#fda4af;font-size:17px;">❤️ 체력 +1 회복 (15코인)</button>
+      <button class="sub-btn" id="closeShopBtn" type="button">닫기</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // ---- Persistent state (separate keys per mini-app guidelines) ----
+  const K_COINS = 'lj_coins_v1';
+  const K_BEST  = 'lj_best_floor_v1';
+  const K_SKIN  = 'lj_skin_v1';
+  const K_OWNED = 'lj_owned_skins_v1';
+
+  const SKINS = [
+    { id: 'peach',  name: '복숭아', color: '#fb923c', belly: '#ffedd5', cost: 0 },
+    { id: 'mint',   name: '민트',   color: '#2dd4bf', belly: '#ccfbf1', cost: 30 },
+    { id: 'berry',  name: '딸기',   color: '#fb7185', belly: '#ffe4e6', cost: 50 },
+    { id: 'violet', name: '포도',   color: '#a78bfa', belly: '#ede9fe', cost: 80 },
+    { id: 'gold',   name: '황금',   color: '#facc15', belly: '#fef9c3', cost: 150 },
+    { id: 'sky',    name: '하늘',   color: '#38bdf8', belly: '#e0f2fe', cost: 120 },
+  ];
+
+  function loadInt(k, def) {
+    try { const v = parseInt(localStorage.getItem(k), 10); return Number.isFinite(v) ? v : def; } catch { return def; }
+  }
+  function loadStr(k, def) {
+    try { return localStorage.getItem(k) || def; } catch { return def; }
+  }
+  function loadArr(k, def) {
+    try { const p = JSON.parse(localStorage.getItem(k)); return Array.isArray(p) ? p : def; } catch { return def; }
+  }
+  function save(k, v) {
+    try { localStorage.setItem(k, typeof v === 'string' ? v : JSON.stringify(v)); } catch {}
+  }
+
+  let totalCoins = loadInt(K_COINS, 0);
+  let bestFloor  = loadInt(K_BEST, 1);
+  let skinId     = loadStr(K_SKIN, 'peach');
+  let ownedSkins = loadArr(K_OWNED, ['peach']);
+
+  // ---- Sound (safe for older iOS WebView) ----
+  let audioCtx = null;
+  function beep(freq, dur, type = 'sine', vol = 0.08, slide = 0) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), audioCtx.currentTime + dur);
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  // ---- Canvas setup ----
+  const wrap = document.getElementById('wrap');
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W = 390, H = 760, dpr = 1;
+
+  function resize() {
+    const r = wrap.getBoundingClientRect();
+    W = Math.max(280, r.width);
+    H = Math.max(400, r.height);
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  // ---- DOM refs ----
+  const lvTxt = document.getElementById('lvTxt');
+  const hpTxt = document.getElementById('hpTxt');
+  const coinTxt = document.getElementById('coinTxt');
+  const xpBar = document.getElementById('xpBar');
+  const bestTxt = document.getElementById('bestTxt');
+  const stageLabel = document.getElementById('stageLabel');
+  const startOverlay = document.getElementById('startOverlay');
+  const overOverlay = document.getElementById('overOverlay');
+  const shopOverlay = document.getElementById('shopOverlay');
+
+  // ---- Game state ----
+  let running = false;
+  let paused = false;
+  let rafId = null;
+  let cameraY = 0;
+  let shake = 0;
+  let flashRed = 0;
+  let invuln = 0;
+  let dropThroughTimer = 0;
+
+  let playerLv = 1;
+  let xp = 0;
+  let xpNeed = 3;
+  let hp = 5;
+  let maxHp = 5;
+  let runCoins = 0;
+  let floorNow = 1;
+  let highestY = 0;
+  let lowestGenFloor = 0;
+  let highestGenFloor = 0;
+
+  const FLOOR_GAP = 104;
+  const GROUND_Y = 0;
+
+  const player = {
+    x: 0, y: -60, vx: 0, vy: 0, w: 38, h: 42,
+    onGround: false, facing: 1, squash: 0,
+  };
+
+  let platforms = [];
+  let coins = [];
+  let particles = [];
+  let popups = [];
+
+  const keys = { left: false, right: false, up: false, down: false };
+
+  function updateHud() {
+    lvTxt.textContent = playerLv;
+    hpTxt.textContent = '❤️'.repeat(Math.max(0, hp)) + '🤍'.repeat(Math.max(0, maxHp - hp));
+    coinTxt.textContent = totalCoins;
+    xpBar.style.width = Math.min(100, (xp / xpNeed) * 100) + '%';
+    bestTxt.textContent = bestFloor;
+    stageLabel.textContent = `${floorNow}층 · 최고 ${bestFloor}층`;
+  }
+
+  function addPopup(x, y, text, color = '#1e293b', size = 20) {
+    popups.push({ x, y, text, color, size, life: 1.0, vy: -1.4 });
+  }
+
+  function burst(x, y, color, count = 10) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+      const sp = 1.6 + Math.random() * 3.4;
+      particles.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - 1, life: 1, r: 4 + Math.random() * 3, color });
+    }
+  }
+
+  function pickDangerLevel(baseLv) {
+    const roll = Math.random();
+    if (roll < 0.16) return 100; // exciting LV.100 boss trap!
+    if (roll < 0.40) return baseLv + Math.max(4, Math.floor(Math.random() * 6) + 3); // e.g. LV.5 when player is LV.1
+    if (roll < 0.72) return baseLv + Math.floor(Math.random() * 3) + 2;
+    return baseLv + 1;
+  }
+
+  function generateFloor(floor) {
+    const y = GROUND_Y - floor * FLOOR_GAP;
+    if (floor === 0) {
+      platforms.push({ x: -W, y, w: W * 3, h: 30, lv: 1, floor: 0, solid: true, isGround: true, moving: false });
+      return;
+    }
+
+    // Target safe level grows gently with floor so LV.1 can climb safely!
+    const safeLv = Math.max(1, Math.min(playerLv, 1 + Math.floor(floor / 3)));
+    const count = floor % 4 === 0 ? 3 : 2;
+    const margin = 24;
+    const usable = W - margin * 2;
+    const slotW = usable / count;
+
+    // Guarantee at least ONE safe platform per floor!
+    const safeIdx = Math.floor(Math.random() * count);
+
+    for (let i = 0; i < count; i++) {
+      const pw = Math.min(118, Math.max(82, slotW - 14));
+      const px = margin + i * slotW + Math.random() * Math.max(0, slotW - pw);
+      const isSafe = (i === safeIdx) || (Math.random() < 0.35);
+      let lv = isSafe ? safeLv : pickDangerLevel(Math.max(1, Math.min(playerLv, safeLv)));
+      // Make sure very early floor 2 always showcases a LV.5 danger platform for fun!
+      if (floor === 2 && !isSafe) lv = 5;
+      if (floor === 5 && !isSafe) lv = 100;
+
+      const moving = floor >= 4 && Math.random() < 0.25 && isSafe;
+      const plat = {
+        x: px, y, w: pw, h: 22,
+        lv, floor,
+        solid: false, isGround: false,
+        moving, baseX: px, range: moving ? 26 : 0, phase: Math.random() * Math.PI * 2,
+        hitFlash: 0,
+      };
+      platforms.push(plat);
+
+      // Put coins on platforms (bonus big coin above risky or high safe platforms!)
+      const coinCount = isSafe ? (Math.random() < 0.65 ? 2 : 1) : (Math.random() < 0.45 ? 1 : 0);
+      for (let c = 0; c < coinCount; c++) {
+        const cx = px + (pw / (coinCount + 1)) * (c + 1);
+        const val = isSafe ? (floor % 5 === 0 ? 5 : 1) : 3;
+        coins.push({
+          x: cx, y: y - 28 - (c % 2) * 8,
+          r: val >= 5 ? 13 : 10, val, taken: false, bob: Math.random() * Math.PI * 2,
+        });
+      }
+    }
+  }
+
+  function ensureFloors() {
+    const curFloor = Math.max(0, Math.round((GROUND_Y - player.y) / FLOOR_GAP));
+    while (highestGenFloor < curFloor + 12) {
+      highestGenFloor++;
+      generateFloor(highestGenFloor);
+    }
+    // Trim far below platforms to stay super fast
+    const minY = player.y + H * 1.4;
+    if (platforms.length > 90) {
+      platforms = platforms.filter(p => p.isGround || p.y < minY);
+    }
+    if (coins.length > 120) {
+      coins = coins.filter(c => !c.taken && c.y < minY);
+    }
+  }
+
+  function resetGame() {
+    playerLv = 1;
+    xp = 0;
+    xpNeed = 3;
+    hp = 5;
+    maxHp = 5;
+    runCoins = 0;
+    floorNow = 1;
+    highestY = GROUND_Y;
+    invuln = 0;
+    shake = 0;
+    flashRed = 0;
+    dropThroughTimer = 0;
+    platforms = [];
+    coins = [];
+    particles = [];
+    popups = [];
+    highestGenFloor = -1;
+    lowestGenFloor = 0;
+
+    player.x = W / 2 - player.w / 2;
+    player.y = GROUND_Y - player.h - 2;
+    player.vx = 0;
+    player.vy = 0;
+    player.onGround = true;
+    player.facing = 1;
+    player.squash = 0;
+
+    cameraY = GROUND_Y - H * 0.68;
+    for (let f = 0; f <= 16; f++) {
+      highestGenFloor = f;
+      generateFloor(f);
+    }
+    updateHud();
+  }
+
+  function gainCoin(val, x, y) {
+    totalCoins += val;
+    runCoins += val;
+    save(K_COINS, String(totalCoins));
+    xp += val >= 3 ? 2 : 1;
+    let leveled = false;
+    while (xp >= xpNeed) {
+      xp -= xpNeed;
+      playerLv += 1;
+      xpNeed = Math.min(18, 3 + playerLv);
+      leveled = true;
+    }
+    if (leveled) {
+      addPopup(player.x + player.w / 2, player.y - 26, `LV.${playerLv} UP! 🎉`, '#16a34a', 24);
+      burst(player.x + player.w / 2, player.y + player.h / 2, '#facc15', 16);
+      beep(660, 0.14, 'triangle', 0.11, 320);
+    } else {
+      addPopup(x, y - 10, `+${val}`, '#ca8a04', 18);
+      beep(880, 0.08, 'sine', 0.07, 160);
+    }
+    updateHud();
+  }
+
+  function hurtPlayer(plat) {
+    if (invuln > 0) return;
+    const diff = plat.lv - playerLv;
+    const dmg = plat.lv >= 100 || diff >= 20 ? 2 : 1;
+    hp = Math.max(0, hp - dmg);
+    invuln = 1.05;
+    shake = 12;
+    flashRed = 0.45;
+    plat.hitFlash = 0.5;
+    player.vy = -8.5; // bounce off!
+    player.onGround = false;
+    addPopup(
+      player.x + player.w / 2, player.y - 16,
+      `LV.${plat.lv} 위험! -${dmg} ❤️`, '#dc2626', 21
+    );
+    burst(player.x + player.w / 2, player.y + player.h, '#ef4444', 14);
+    beep(210, 0.22, 'sawtooth', 0.1, -110);
+    updateHud();
+
+    if (hp <= 0) {
+      endGame(plat.lv);
+    }
+  }
+
+  function endGame(hitLv) {
+    running = false;
+    if (floorNow > bestFloor) {
+      bestFloor = floorNow;
+      save(K_BEST, String(bestFloor));
+    }
+    document.getElementById('overDesc').textContent =
+      hitLv >= 100 ? `LV.${hitLv} 발판에 닿아서 체력이 확 떨어졌어!` :
+      `LV.${hitLv} 발판은 내 레벨(LV.${playerLv})보다 너무 높았어!`;
+    document.getElementById('runCoinsTxt').textContent = runCoins;
+    document.getElementById('runLvTxt').textContent = playerLv;
+    document.getElementById('runFloorTxt').textContent = floorNow;
+    document.getElementById('overBestTxt').textContent = bestFloor;
+    overOverlay.classList.remove('hidden');
+    updateHud();
+  }
+
+  // ---- Controls ----
+  function doJump() {
+    if (!running || paused) return;
+    if (player.onGround) {
+      player.vy = -13.6;
+      player.onGround = false;
+      player.squash = 0.35;
+      beep(380, 0.12, 'triangle', 0.08, 220);
+    } else {
+      // forgiving small mid-air hop boost if near peak!
+      if (player.vy > -1 && player.vy < 4.5 && !player.usedDouble) {
+        player.vy = -11.4;
+        player.usedDouble = true;
+        player.squash = 0.28;
+        burst(player.x + player.w / 2, player.y + player.h, '#ffffff', 6);
+        beep(520, 0.1, 'triangle', 0.07, 200);
+      }
+    }
+  }
+
+  function doDropDown() {
+    if (!running || paused) return;
+    // Allow dropping through non-ground platforms to go DOWN!
+    if (player.y + player.h < GROUND_Y - 10) {
+      dropThroughTimer = 0.28;
+      player.vy = Math.max(player.vy, 5.2);
+      player.onGround = false;
+      beep(290, 0.09, 'sine', 0.06, -90);
+    }
+  }
+
+  function bindHold(el, key, onDown) {
+    const start = (e) => {
+      e.preventDefault();
+      keys[key] = true;
+      el.classList.add('pressed');
+      if (onDown) onDown();
+    };
+    const end = (e) => {
+      e.preventDefault();
+      keys[key] = false;
+      el.classList.remove('pressed');
+    };
+    el.addEventListener('pointerdown', start);
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('pointerleave', end);
+  }
+  bindHold(document.getElementById('btnLeft'), 'left');
+  bindHold(document.getElementById('btnRight'), 'right');
+  bindHold(document.getElementById('btnUp'), 'up', doJump);
+  bindHold(document.getElementById('btnDown'), 'down', doDropDown);
+
+  window.addEventListener('keydown', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    if ((e.code === 'ArrowUp' || e.code === 'Space' || e.code === 'KeyW') && !e.repeat) doJump();
+    if ((e.code === 'ArrowDown' || e.code === 'KeyS') && !e.repeat) doDropDown();
+  });
+  window.addEventListener('keyup', (e) => {
+    if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+    if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+  });
+
+  // Swipe on canvas to jump / drop!
+  let touchStartY = null, touchStartX = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!running || paused) return;
+    touchStartY = e.clientY; touchStartX = e.clientX;
+  });
+  canvas.addEventListener('pointerup', (e) => {
+    if (!running || paused || touchStartY === null) return;
+    const dy = e.clientY - touchStartY;
+    const dx = e.clientX - touchStartX;
+    if (Math.abs(dy) > 28 && Math.abs(dy) > Math.abs(dx)) {
+      if (dy < 0) doJump(); else doDropDown();
+    } else if (Math.abs(dx) < 18 && Math.abs(dy) < 18) {
+      doJump();
+    }
+    touchStartY = null; touchStartX = null;
+  });
+
+  // ---- Shop ----
+  function renderShop() {
+    document.getElementById('shopCoinTxt').textContent = totalCoins;
+    const grid = document.getElementById('shopGrid');
+    grid.innerHTML = '';
+    SKINS.forEach(s => {
+      const owned = ownedSkins.includes(s.id);
+      const selected = skinId === s.id;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'shop-item' + (selected ? ' selected' : '');
+      btn.innerHTML = `
+        <div class="swatch" style="background:${s.color}"></div>
+        <div><b>${s.name}</b></div>
+        <div>${selected ? '착용중 ✓' : owned ? '장착하기' : `🪙 ${s.cost}`}</div>
+      `;
+      btn.onclick = () => {
+        if (owned) {
+          skinId = s.id;
+          save(K_SKIN, skinId);
+          beep(600, 0.08, 'sine', 0.07, 120);
+        } else if (totalCoins >= s.cost) {
+          totalCoins -= s.cost;
+          ownedSkins.push(s.id);
+          skinId = s.id;
+          save(K_COINS, String(totalCoins));
+          save(K_OWNED, ownedSkins);
+          save(K_SKIN, skinId);
+          beep(780, 0.16, 'triangle', 0.1, 260);
+        } else {
+          beep(220, 0.12, 'sawtooth', 0.06, -40);
+        }
+        renderShop();
+        updateHud();
+      };
+      grid.appendChild(btn);
+    });
+  }
+
+  document.getElementById('shopBtn').onclick = () => {
+    paused = true;
+    renderShop();
+    shopOverlay.classList.remove('hidden');
+  };
+  document.getElementById('overShopBtn').onclick = () => {
+    overOverlay.classList.add('hidden');
+    renderShop();
+    shopOverlay.classList.remove('hidden');
+  };
+  document.getElementById('closeShopBtn').onclick = () => {
+    shopOverlay.classList.add('hidden');
+    paused = false;
+    if (!running && hp <= 0) overOverlay.classList.remove('hidden');
+  };
+  document.getElementById('buyHeartBtn').onclick = () => {
+    if (totalCoins >= 15 && hp < maxHp) {
+      totalCoins -= 15;
+      hp = Math.min(maxHp, hp + 1);
+      save(K_COINS, String(totalCoins));
+      beep(700, 0.14, 'triangle', 0.1, 220);
+      renderShop();
+      updateHud();
+    } else {
+      beep(220, 0.12, 'sawtooth', 0.06, -40);
+    }
+  };
+
+  document.getElementById('startBtn').onclick = () => {
+    startOverlay.classList.add('hidden');
+    resetGame();
+    running = true;
+    paused = false;
+    beep(520, 0.14, 'triangle', 0.09, 240);
+  };
+  document.getElementById('retryBtn').onclick = () => {
+    overOverlay.classList.add('hidden');
+    resetGame();
+    running = true;
+    paused = false;
+    beep(520, 0.14, 'triangle', 0.09, 240);
+  };
+
+  // ---- Update loop ----
+  let lastT = performance.now();
+  function update(dt) {
+    const t = performance.now() * 0.001;
+    if (invuln > 0) invuln = Math.max(0, invuln - dt);
+    if (shake > 0) shake = Math.max(0, shake - dt * 32);
+    if (flashRed > 0) flashRed = Math.max(0, flashRed - dt * 1.4);
+    if (dropThroughTimer > 0) dropThroughTimer = Math.max(0, dropThroughTimer - dt);
+    if (player.squash > 0) player.squash = Math.max(0, player.squash - dt * 2.5);
+
+    // Moving platforms
+    for (const p of platforms) {
+      if (p.moving) p.x = p.baseX + Math.sin(t * 1.6 + p.phase) * p.range;
+      if (p.hitFlash > 0) p.hitFlash = Math.max(0, p.hitFlash - dt * 1.8);
+    }
+
+    // Horizontal movement
+    const speed = 5.4;
+    if (keys.left && !keys.right) { player.vx = -speed; player.facing = -1; }
+    else if (keys.right && !keys.left) { player.vx = speed; player.facing = 1; }
+    else { player.vx *= 0.72; }
+
+    player.x += player.vx;
+    if (player.x < 6) player.x = 6;
+    if (player.x + player.w > W - 6) player.x = W - 6 - player.w;
+
+    // Gravity
+    const prevBottom = player.y + player.h;
+    player.vy += 0.56;
+    if (player.vy > 14.5) player.vy = 14.5;
+    player.y += player.vy;
+    player.onGround = false;
+
+    const newBottom = player.y + player.h;
+    if (player.vy >= 0) {
+      for (const p of platforms) {
+        if (!p.isGround && dropThroughTimer > 0) continue;
+        const overlapX = (player.x + player.w - 6 > p.x) && (player.x + 6 < p.x + p.w);
+        if (overlapX && prevBottom <= p.y + 10 && newBottom >= p.y) {
+          player.y = p.y - player.h;
+          player.vy = 0;
+          player.onGround = true;
+          player.usedDouble = false;
+
+          // LEVEL CHECK! (YunA's exact rule)
+          if (!p.isGround && p.lv > playerLv) {
+            hurtPlayer(p);
+          }
+          break;
+        }
+      }
+    }
+
+    // Floor counter
+    const curFloor = Math.max(1, Math.round((GROUND_Y - (player.y + player.h)) / FLOOR_GAP) + 1);
+    if (curFloor !== floorNow) {
+      floorNow = curFloor;
+      if (floorNow > bestFloor) {
+        bestFloor = floorNow;
+        save(K_BEST, String(bestFloor));
+      }
+      updateHud();
+    }
+    if (player.y < highestY) highestY = player.y;
+
+    // Coin pickup
+    const pxC = player.x + player.w / 2;
+    const pyC = player.y + player.h / 2;
+    for (const c of coins) {
+      if (c.taken) continue;
+      const dx = pxC - c.x, dy = pyC - (c.y + Math.sin(t * 4 + c.bob) * 4);
+      if (dx * dx + dy * dy < (c.r + 22) * (c.r + 22)) {
+        c.taken = true;
+        burst(c.x, c.y, '#fbbf24', 8);
+        gainCoin(c.val, c.x, c.y);
+      }
+    }
+
+    // Camera follows smoothly up AND down!
+    const targetCam = player.y - H * 0.56;
+    cameraY += (targetCam - cameraY) * 0.1;
+
+    ensureFloors();
+
+    // Particles & popups
+    for (const pt of particles) {
+      pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.14; pt.life -= dt * 1.9;
+    }
+    particles = particles.filter(pt => pt.life > 0);
+    for (const pp of popups) {
+      pp.y += pp.vy; pp.life -= dt * 1.15;
+    }
+    popups = popups.filter(pp => pp.life > 0);
+  }
+
+  // ---- Drawing ----
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+
+    // Sky tint shifts subtly as you go higher!
+    const heightRatio = Math.min(1, Math.max(0, (GROUND_Y - cameraY) / 3600));
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    if (heightRatio < 0.5) {
+      grad.addColorStop(0, '#7dd3fc');
+      grad.addColorStop(1, '#fef9c3');
+    } else {
+      grad.addColorStop(0, '#818cf8');
+      grad.addColorStop(1, '#fbcfe8');
+    }
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft clouds
+    ctx.fillStyle = 'rgba(255,255,255,0.65)';
+    for (let i = 0; i < 6; i++) {
+      const cx = ((i * 130 + 40) % (W + 80)) - 40;
+      const cy = ((i * 170 - cameraY * 0.25) % (H + 140) + (H + 140)) % (H + 140) - 60;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 26, 0, Math.PI * 2);
+      ctx.arc(cx + 22, cy - 8, 22, 0, Math.PI * 2);
+      ctx.arc(cx + 44, cy + 2, 24, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    ctx.save();
+    if (shake > 0) {
+      ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+    }
+    ctx.translate(0, -cameraY);
+
+    // Platforms
+    for (const p of platforms) {
+      if (p.y < cameraY - 80 || p.y > cameraY + H + 80) continue;
+
+      if (p.isGround) {
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(p.x, p.y, p.w, 16);
+        ctx.fillStyle = '#92400e';
+        ctx.fillRect(p.x, p.y + 16, p.w, 260);
+        ctx.strokeStyle = '#1e293b';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x + p.w, p.y); ctx.stroke();
+        continue;
+      }
+
+      const danger = p.lv > playerLv;
+      const boss = p.lv >= 100;
+      let fill = '#4ade80'; // safe green
+      let top = '#86efac';
+      if (danger && boss) { fill = '#a855f7'; top = '#d8b4fe'; }
+      else if (danger) { fill = '#f87171'; top = '#fecaca'; }
+      if (p.hitFlash > 0) { fill = '#dc2626'; }
+
+      // Shadow
+      ctx.fillStyle = 'rgba(30,41,59,0.18)';
+      roundRect(p.x + 2, p.y + 5, p.w, p.h, 11);
+      ctx.fill();
+
+      // Body
+      ctx.fillStyle = fill;
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      roundRect(p.x, p.y, p.w, p.h, 11);
+      ctx.fill();
+      ctx.stroke();
+
+      // Highlight strip
+      ctx.fillStyle = top;
+      roundRect(p.x + 6, p.y + 3, p.w - 12, 6, 4);
+      ctx.fill();
+
+      // Spikes on danger platforms so kids spot them instantly!
+      if (danger) {
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 12px Jua, Pretendard, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(boss ? '⚠️ LV.100' : `⚠️ LV.${p.lv}`, p.x + p.w / 2, p.y + p.h / 2 + 1);
+      } else {
+        ctx.fillStyle = '#14532d';
+        ctx.font = 'bold 12px Jua, Pretendard, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`LV.${p.lv}`, p.x + p.w / 2, p.y + p.h / 2 + 1);
+      }
+    }
+
+    // Coins
+    const t = performance.now() * 0.001;
+    for (const c of coins) {
+      if (c.taken || c.y < cameraY - 60 || c.y > cameraY + H + 60) continue;
+      const cy = c.y + Math.sin(t * 4 + c.bob) * 4;
+      ctx.fillStyle = c.val >= 5 ? '#f59e0b' : '#fbbf24';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(c.x, cy, c.r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#fef08a';
+      ctx.beginPath();
+      ctx.arc(c.x - 3, cy - 3, c.r * 0.35, 0, Math.PI * 2);
+      ctx.fill();
+      if (c.val >= 3) {
+        ctx.fillStyle = '#78350f';
+        ctx.font = 'bold 10px Jua, sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(c.val, c.x, cy + 1);
+      }
+    }
+
+    // Player character (cute jumper!)
+    const skin = SKINS.find(s => s.id === skinId) || SKINS[0];
+    const blink = invuln > 0 && Math.floor(invuln * 14) % 2 === 0;
+    if (!blink) {
+      ctx.save();
+      const cx = player.x + player.w / 2;
+      const bottomY = player.y + player.h;
+      const sx = 1 + player.squash * 0.35;
+      const sy = 1 - player.squash * 0.25;
+      ctx.translate(cx, bottomY);
+      ctx.scale(player.facing * sx, sy);
+
+      // Cute bunny/cat ears
+      ctx.fillStyle = skin.color;
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 3;
+      roundRect(-14, -player.h - 10, 10, 16, 5); ctx.fill(); ctx.stroke();
+      roundRect(4, -player.h - 10, 10, 16, 5); ctx.fill(); ctx.stroke();
+
+      // Body
+      ctx.fillStyle = skin.color;
+      roundRect(-player.w / 2, -player.h, player.w, player.h, 15);
+      ctx.fill(); ctx.stroke();
+
+      // Belly
+      ctx.fillStyle = skin.belly;
+      ctx.beginPath();
+      ctx.ellipse(2, -14, 10, 10, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Eyes
+      ctx.fillStyle = '#1e293b';
+      ctx.beginPath();
+      ctx.arc(-4, -27, 3.2, 0, Math.PI * 2);
+      ctx.arc(8, -27, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(-3, -28.2, 1.2, 0, Math.PI * 2);
+      ctx.arc(9, -28.2, 1.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Blush & smile
+      ctx.fillStyle = 'rgba(244,63,94,0.45)';
+      ctx.beginPath();
+      ctx.arc(-9, -22, 3.2, 0, Math.PI * 2);
+      ctx.arc(13, -22, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(2, -23, 4.5, 0.15 * Math.PI, 0.85 * Math.PI);
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Player LV tag right above head
+      ctx.fillStyle = '#fef08a';
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      roundRect(cx - 22, player.y - 32, 44, 18, 9);
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1e293b';
+      ctx.font = 'bold 11px Jua, Pretendard, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(`LV.${playerLv}`, cx, player.y - 23);
+    }
+
+    // Particles
+    for (const pt of particles) {
+      ctx.globalAlpha = Math.max(0, pt.life);
+      ctx.fillStyle = pt.color;
+      ctx.beginPath();
+      ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // Popups
+    for (const pp of popups) {
+      ctx.globalAlpha = Math.max(0, pp.life);
+      ctx.font = `bold ${pp.size}px Jua, Pretendard, sans-serif`;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.strokeStyle = '#fff';
+      ctx.strokeText(pp.text, pp.x, pp.y);
+      ctx.fillStyle = pp.color;
+      ctx.fillText(pp.text, pp.x, pp.y);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    // Red flash when hurt
+    if (flashRed > 0) {
+      ctx.fillStyle = `rgba(239, 68, 68, ${flashRed * 0.45})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  }
+
+  function loop(now) {
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    if (running && !paused) update(dt);
+    draw();
+    rafId = requestAnimationFrame(loop);
+  }
+
+  resetGame();
+  updateHud();
+  rafId = requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
