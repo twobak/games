@@ -182,7 +182,7 @@
         • 💬 <b>말풍선 이모티콘 & 가격 흥정!</b> 교환은 주인 허락 필수!<br/>
         • 👑 <b>황금 VIP 손님(2배 돈!)</b> & <b>🎯 미션 보상!</b><br/>
         • 🐶 <b>따라오는 펫</b>(강아지·고양이·토끼) & 🛴 <b>킥보드·자전거</b> & 모자 꾸미기!<br/>
-        • 모두 <b>100원</b> 시작! 빈자리는 컴퓨터 B~H가 알아서 돌아다녀!
+        • 모두 <b>100원</b> 시작! 빈자리는 친구(컴퓨터)들이 알아서 돌아다녀!
       </div>
       <div style="margin:10px 0 8px;">
         <input id="nickInput" type="text" maxlength="10" placeholder="내 이름 쓰기 (예: 윤아, 병도)"
@@ -278,8 +278,8 @@
   const SHOP_BUY_COST = 40;
   const PLAYER_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const BOT_NAMES = { B: '민지', C: '지우', D: '서준', E: '하은', F: '도윤', G: '수아', H: '예준' };
+  function playerById(id) { return players.find(p => p.id === id); }
   function dispName(p) { return p ? (p.name || BOT_NAMES[p.id] || p.id) : ''; }
-  function playerById(id) { return players.find(p => p.id === id) || null; }
   function dispOwner(oid) { const p = playerById(oid); return p ? dispName(p) : oid; }
 
   const COLORS = {
@@ -515,8 +515,8 @@
     s.owner = p.id; s.stock = 5; s.level = 1;
     p.shopId = s.id;
     addItem(p, s.id, 2);
-    addPopup(s.x, s.y - 70, `${p.id} 가게 구매!`, COLORS[p.id]);
-    addFeed(`🏪 ${p.id}가 ${s.emoji}${s.name}을 ${SHOP_BUY_COST}원에 샀어!`);
+    addPopup(s.x, s.y - 70, `${dispName(p)} 가게 구매!`, COLORS[p.id]);
+    addFeed(`🏪 ${dispName(p)} · ${s.emoji}${s.name} ${SHOP_BUY_COST}원 구매!`);
     if (!p.isBot) beep(680, 0.12, 'triangle');
     updateHud(); return true;
   }
@@ -533,7 +533,7 @@
       if (!owner.isBot) stats.sold++;
       addPopup(owner.x, owner.y - 46, `+${price}원!`, '#16a34a');
       say(owner, '고마워! 💰', 2.2);
-      addFeed(`🛒 ${buyer.id} → ${owner.id}네 ${s.emoji} 구매 (+${price}원)`);
+      addFeed(`🛒 ${dispName(buyer)} → ${dispName(owner)}네 ${s.emoji} 구매 (+${price}원)`);
     }
     if (!buyer.isBot) beep(780, 0.11, 'sine');
     updateHud(); return true;
@@ -548,11 +548,11 @@
         const fair = itemPrice(give) >= itemPrice(s) - 4;
         const ok = fair ? Math.random() < 0.8 : Math.random() < 0.35;
         if (!ok) {
-          addFeed(`❌ ${owner.id}가 교환 거절!`);
+          addFeed(`❌ ${dispName(owner)} 교환 거절!`);
           if (!visitor.isBot) {
             say(owner, '노노! 😤', 2.5);
             beep(230, 0.15, 'sawtooth', 0.06);
-            openModal(`❌ ${owner.id}의 거절`, `${owner.id}가 "${give.emoji}${give.item} 말고 다른 걸로 바꿔 줘!" 라고 했어.`, '');
+            openModal(`❌ ${dispName(owner)}의 거절`, `${dispName(owner)}: "${give.emoji}${give.item} 말고 다른 걸로 바꿔 줘!"`, '');
           }
           return false;
         }
@@ -561,8 +561,8 @@
         if (visitor.isBot && !paused) {
           paused = true;
           const body = document.getElementById('smBody'); body.innerHTML = '';
-          document.getElementById('smTitle').textContent = `💌 ${visitor.id}의 교환 요청!`;
-          document.getElementById('smDesc').innerHTML = `<b>${visitor.id}</b>가 내 ${s.emoji}${s.name}에서<br/><b>${give.emoji}${give.item}</b>을 주고 <b>${s.emoji}${s.item}</b>과 바꾸고 싶대!`;
+          document.getElementById('smTitle').textContent = `💌 ${dispName(visitor)}의 교환 요청!`;
+          document.getElementById('smDesc').innerHTML = `<b>${dispName(visitor)}</b> → 내 ${s.emoji}${s.name}<br/><b>${give.emoji}${give.item}</b> ↔ <b>${s.emoji}${s.item}</b> 바꿀래?`;
           const yes = document.createElement('button');
           yes.className = 'btn'; yes.type = 'button'; yes.textContent = '✅ 좋아! 교환 허락하기';
           yes.onclick = () => {
@@ -570,7 +570,7 @@
               visitor.bag[giveShopId] -= 1; s.stock -= 1; s.sales += 1;
               addItem(visitor, s.id, 1); addItem(owner, giveShopId, 1);
               stats.barter++; stats.sold++;
-              addFeed(`✅ 교환 허락! ${visitor.id}(${give.emoji}) ↔ 나(${s.emoji})`);
+              addFeed(`✅ 교환 허락! ${dispName(visitor)}(${give.emoji}) ↔ ${dispName(owner)}(${s.emoji})`);
               beep(680, 0.12, 'triangle'); updateHud();
             }
             document.getElementById('shopModal').classList.add('hidden'); paused = false;
@@ -578,7 +578,7 @@
           const no = document.createElement('button');
           no.className = 'btn pink'; no.type = 'button'; no.textContent = '❌ 싫어! 거절하기';
           no.onclick = () => {
-            addFeed(`❌ 내가 ${visitor.id}의 교환 거절!`);
+            addFeed(`❌ 내가 ${dispName(visitor)}의 교환 거절!`);
             document.getElementById('shopModal').classList.add('hidden'); paused = false;
           };
           body.appendChild(yes); body.appendChild(no);
@@ -592,7 +592,7 @@
     addItem(visitor, s.id, 1);
     if (owner) addItem(owner, giveShopId, 1);
     if (!visitor.isBot) stats.barter++;
-    addFeed(`🔄 교환 완료! ${visitor.id}(${give.emoji}) ↔ ${owner ? owner.id : '가게'}(${s.emoji})`);
+    addFeed(`🔄 교환 완료! ${dispName(visitor)}(${give.emoji}) ↔ ${owner ? dispName(owner) : '가게'}(${s.emoji})`);
     if (!visitor.isBot) beep(620, 0.13, 'triangle');
     updateHud(); return true;
   }
@@ -669,7 +669,7 @@
     } else {
       const buyBtn = document.createElement('button'); buyBtn.className = 'btn alt'; buyBtn.type = 'button';
       buyBtn.disabled = s.stock < 1 || me.coins < curPrice;
-      buyBtn.textContent = `🪙 ${curPrice}원으로 사기 (${owner.id}에게 지급!)`;
+      buyBtn.textContent = `🪙 ${curPrice}원으로 사기 (${dispName(owner)}에게 지급!)`;
       buyBtn.onclick = () => { buyItem(me, s); openShopCounter(s); };
       body.appendChild(buyBtn);
 
@@ -685,7 +685,7 @@
         } else {
           say(owner, '에이 안 돼! 😅', 2.4);
           beep(250, 0.14, 'sawtooth', 0.06);
-          openModal('😅 흥정 실패!', `${owner.id}가 "${curPrice}원 밑으로는 못 깎아 줘!"라고 했어.`, '');
+          openModal('😅 흥정 실패!', `${dispName(owner)}: "${curPrice}원 밑으로는 못 깎아 줘!"`, '');
         }
       };
       body.appendChild(haggleBtn);
@@ -1149,7 +1149,7 @@
             vs.stock--; vs.sales++; owner.coins += p2;
             if (!owner.isBot) stats.sold++;
             addPopup(owner.x, owner.y - 54, `VIP +${p2}원!`, '#ca8a04');
-            addFeed(`👑 황금 VIP가 ${owner.id}의 ${vs.name}에서 2배(+${p2}원) 결제!`);
+            addFeed(`👑 황금 VIP가 ${dispName(owner)}의 ${vs.name}에서 2배(+${p2}원) 결제!`);
             vip.bubble = '최고야! 👑'; vip.bubbleTimer = 2.6;
             updateHud();
           }
