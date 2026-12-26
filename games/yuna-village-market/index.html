@@ -153,6 +153,7 @@
       <div class="pill coin">🪙 <b id="coinTxt">100</b>원</div>
       <button class="pill bag" id="bagBtn" type="button">🎒 <b id="bagCnt">0</b></button>
       <button class="pill style" id="styleBtn" type="button">🎨 꾸미기</button>
+      <button class="pill coin" id="earnBtn" type="button" style="cursor:pointer;background:#fde68a;">💼 용돈</button>
     </div>
     <div class="hud-group">
       <button class="pill mission" id="missionBtn" type="button">🎯 미션</button>
@@ -242,6 +243,16 @@
     </div>
   </div>
 
+  <!-- My Home modal (Buy house & furniture!) -->
+  <div class="overlay hidden" id="homeModal">
+    <div class="panel">
+      <h2 id="hmTitle">🏠 내 집</h2>
+      <p id="hmDesc"></p>
+      <div id="hmBody"></div>
+      <button class="btn gray" id="hmClose" type="button">닫기</button>
+    </div>
+  </div>
+
   <!-- Players modal -->
   <div class="overlay hidden" id="playersModal">
     <div class="panel">
@@ -294,6 +305,17 @@
     { id: 'cafe',       name: '카페',    item: '케이크',  emoji: '☕', price: 14, x: 1040, y: 860, wall: '#ddd6fe', roof: '#7c3aed', floor: '#ede9fe' },
     { id: 'flower',     name: '꽃집',    item: '꽃다발',  emoji: '🌸', price: 13, x: 1440, y: 860, wall: '#fecdd3', roof: '#e11d48', floor: '#ffe4e6' },
   ];
+
+  const HOME_SPOT = { x: 840, y: 1015, cost: 80 };
+  const FURNITURE = [
+    { id: 'bed',  name: '포근 침대', emoji: '🛏️', cost: 25 },
+    { id: 'sofa', name: '폭신 소파', emoji: '🛋️', cost: 20 },
+    { id: 'tv',   name: '큰 TV',    emoji: '📺', cost: 30 },
+    { id: 'plant',name: '귀여운 화분', emoji: '🪴', cost: 15 },
+  ];
+  let ownHome = false;
+  let myFurniture = [];
+  let inMyHome = false;
 
   const TREES = [
     [90, 500], [440, 510], [840, 510], [1240, 510], [1590, 500],
@@ -669,9 +691,65 @@
     document.getElementById('shopModal').classList.remove('hidden');
   }
 
+  document.getElementById('earnBtn').onclick = () => {
+    if (!running || !players[0]) return;
+    const me = players[0];
+    me.coins += 20;
+    addPopup(me.x, me.y - 46, '+20원 용돈!', '#16a34a');
+    addFeed('💼 직업 없이도 OK! 자유 용돈 +20원 받았어!');
+    say(me, '용돈 +20원! 💰', 2.0);
+    beep(800, 0.1, 'triangle');
+    updateHud();
+  };
+
+  function openHomeModal() {
+    paused = true;
+    const me = players[0];
+    const body = document.getElementById('hmBody'); body.innerHTML = '';
+    document.getElementById('hmTitle').textContent = ownHome ? '🏠 내 예쁜 집' : `🏠 내 집 사기 (${HOME_SPOT.cost}원)`;
+    document.getElementById('hmDesc').innerHTML = ownHome
+      ? `내 코인: <b>${me.coins}원</b> · 집 안에 가구를 채워 봐!`
+      : `가게·직업이 없어도 물건 사고 <b>내 집</b>을 살 수 있어! (내 코인: ${me.coins}원)`;
+    if (!ownHome) {
+      const b = document.createElement('button'); b.className = 'btn'; b.type = 'button';
+      b.disabled = me.coins < HOME_SPOT.cost;
+      b.textContent = `🏠 ${HOME_SPOT.cost}원으로 내 집 사기!`;
+      b.onclick = () => {
+        if (me.coins >= HOME_SPOT.cost) {
+          me.coins -= HOME_SPOT.cost; ownHome = true;
+          addFeed('🏠 축하해! 내 집을 샀어!');
+          beep(880, 0.16, 'triangle'); updateHud(); openHomeModal();
+        }
+      };
+      body.appendChild(b);
+    } else {
+      FURNITURE.forEach(f => {
+        const has = myFurniture.includes(f.id);
+        const fb = document.createElement('button');
+        fb.className = `btn ${has ? 'blue' : 'alt'}`; fb.type = 'button';
+        fb.disabled = has || me.coins < f.cost;
+        fb.textContent = has ? `${f.emoji} ${f.name} (집에 있음 ✓)` : `${f.emoji} ${f.name} 사기 (${f.cost}원)`;
+        fb.onclick = () => {
+          if (!has && me.coins >= f.cost) {
+            me.coins -= f.cost; myFurniture.push(f.id);
+            addFeed(`✨ ${f.emoji} ${f.name}을 내 집에 놨어!`);
+            beep(760, 0.12, 'sine'); updateHud(); openHomeModal();
+          }
+        };
+        body.appendChild(fb);
+      });
+    }
+    document.getElementById('homeModal').classList.remove('hidden');
+  }
+  document.getElementById('hmClose').onclick = () => {
+    document.getElementById('homeModal').classList.add('hidden');
+    paused = false;
+  };
+
   document.getElementById('nearBtn').onclick = () => {
     if (!running || !players[0]) return;
     const me = players[0];
+    if (nearTarget === 'home') { openHomeModal(); return; }
     if (indoorShop) {
       if (nearTarget === 'exit') {
         me.x = indoorShop.x; me.y = indoorShop.y + 92;
@@ -1016,12 +1094,17 @@
         nbtn.textContent = '🚪 마을로 나가기';
       }
     } else {
+      nearTarget = null;
       nearShop = null; let bestD = 165;
       for (const s of shops) {
         const d = Math.hypot(me.x - s.x, me.y - (s.y + 72));
         if (d < bestD) { bestD = d; nearShop = s; }
       }
-      if (nearShop) {
+      if (Math.hypot(me.x - HOME_SPOT.x, me.y - HOME_SPOT.y) < 115) {
+        nearTarget = 'home';
+        nb.style.display = 'block';
+        nbtn.textContent = ownHome ? '🏠 내 집 꾸미기!' : `🏠 내 집 사기 (${HOME_SPOT.cost}원)`;
+      } else if (nearShop) {
         nb.style.display = 'block';
         nbtn.textContent = nearShop.owner === me.id
           ? `${nearShop.emoji} 내 ${nearShop.name} 들어가기`
@@ -1227,6 +1310,21 @@
         ctx.font = '18px sans-serif';
         for (let k = 0; k < Math.min(4, s.stock); k++) ctx.fillText(s.emoji, s.x - 56 + k * 20, s.y + 84);
       }
+    }
+
+    // My Home house spot (bottom center!)
+    {
+      const hx = HOME_SPOT.x - 90, hy = HOME_SPOT.y - 60, hw = 180, hh = 115;
+      ctx.fillStyle = 'rgba(30,41,59,0.16)'; roundRect(hx + 6, hy + 10, hw, hh, 18); ctx.fill();
+      ctx.fillStyle = ownHome ? '#fef3c7' : '#e2e8f0'; ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3.5;
+      roundRect(hx, hy, hw, hh, 18); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = ownHome ? '#fb7185' : '#94a3b8';
+      roundRect(hx - 8, hy - 14, hw + 16, 36, 14); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 16px Jua, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(ownHome ? '🏠 내 예쁜 집' : `🏠 분양 집 ${HOME_SPOT.cost}원`, HOME_SPOT.x, hy + 4);
+      ctx.font = '24px sans-serif';
+      const furnStr = ownHome ? (myFurniture.length ? myFurniture.map(id => FURNITURE.find(f => f.id === id).emoji).join(' ') : '✨ 꾸며봐!') : '🔑';
+      ctx.fillText(furnStr, HOME_SPOT.x, HOME_SPOT.y + 12);
     }
 
     const btNow = performance.now() * 0.001;
