@@ -231,6 +231,17 @@
     </div>
   </div>
 
+  <!-- Mini-game overlay (Harvest Rush & Cash Timing!) -->
+  <div class="overlay hidden" id="miniOverlay">
+    <div class="panel">
+      <h2 id="mgTitle">⚡ 미니게임!</h2>
+      <p id="mgSub"></p>
+      <div id="mgArea" style="position:relative;width:100%;height:230px;background:#fef9c3;border:3px solid var(--ink);border-radius:18px;overflow:hidden;margin:10px 0;"></div>
+      <div id="mgAction"></div>
+      <button class="btn gray" id="mgClose" type="button">그만하기</button>
+    </div>
+  </div>
+
   <!-- Players modal -->
   <div class="overlay hidden" id="playersModal">
     <div class="panel">
@@ -572,21 +583,14 @@
       body.appendChild(b);
     } else if (owner.id === me.id) {
       const mk = document.createElement('button'); mk.className = 'btn blue'; mk.type = 'button';
-      mk.textContent = `${s.emoji} ${s.item} 2개 진열하기 (+가방 1)`;
-      mk.onclick = () => { s.stock += 2; addItem(me, s.id, 1); beep(640, 0.1, 'triangle'); updateHud(); openShopCounter(s); };
+      mk.textContent = `⚡ ${s.emoji} 팡팡 수확 미니게임! (재고+코인)`;
+      mk.onclick = () => startHarvestMini(s);
       body.appendChild(mk);
 
       const sell = document.createElement('button'); sell.className = 'btn pink'; sell.type = 'button';
       sell.disabled = s.stock < 1;
-      sell.textContent = `💸 계산하기! 손님에게 판매 (+${curPrice}원)`;
-      sell.onclick = () => {
-        if (s.stock > 0) {
-          s.stock--; s.sales++; me.coins += curPrice; stats.sold++;
-          addFeed(`💰 계산 완료! +${curPrice}원`);
-          say(me, `+${curPrice}원! 🎉`, 2.0);
-          beep(840, 0.12, 'sine'); updateHud(); openShopCounter(s);
-        }
-      };
+      sell.textContent = `🎯 계산 타이밍 게임! (황금 칸 = 2배 ${curPrice * 2}원!)`;
+      sell.onclick = () => startTimingMini(s);
       body.appendChild(sell);
 
       const upCost = 45 * s.level;
@@ -657,6 +661,136 @@
       beep(540, 0.1, 'triangle');
     }
   };
+
+  // ---- Action Mini-games! ----
+  let mgTimer = null, mgRaf = null;
+  function stopMini() {
+    clearInterval(mgTimer);
+    cancelAnimationFrame(mgRaf);
+    document.getElementById('miniOverlay').classList.add('hidden');
+  }
+  document.getElementById('mgClose').onclick = () => {
+    stopMini();
+    if (indoorShop) openShopCounter(indoorShop);
+    else paused = false;
+  };
+
+  function startHarvestMini(s) {
+    const me = players[0];
+    document.getElementById('shopModal').classList.add('hidden');
+    document.getElementById('miniOverlay').classList.remove('hidden');
+    const area = document.getElementById('mgArea');
+    const action = document.getElementById('mgAction');
+    area.innerHTML = ''; action.innerHTML = '';
+    let timeLeft = 8, caught = 0, bonus = 0;
+    document.getElementById('mgTitle').textContent = `⚡ ${s.emoji} 팡팡 수확 미니게임!`;
+    const updSub = () => document.getElementById('mgSub').innerHTML = `남은 시간 <b>${timeLeft}초</b> · 수확 <b>${caught}개</b> · 보너스 <b>+${bonus}원</b> (💣 조심!)`;
+    updSub();
+
+    function spawn() {
+      const el = document.createElement('button');
+      el.type = 'button';
+      const r = Math.random();
+      const isBomb = r < 0.2;
+      const isGold = r >= 0.2 && r < 0.38;
+      el.textContent = isBomb ? '💣' : isGold ? '✨' : s.emoji;
+      el.style.cssText = `position:absolute;left:${10 + Math.random() * 76}%;top:${10 + Math.random() * 70}%;font-size:32px;background:none;border:none;cursor:pointer;transform:scale(1);transition:transform 0.1s;`;
+      el.onclick = () => {
+        if (isBomb) {
+          bonus = Math.max(0, bonus - 5); beep(190, 0.15, 'sawtooth', 0.08);
+          el.textContent = '💥';
+        } else if (isGold) {
+          bonus += 10; caught += 1; beep(920, 0.1, 'triangle');
+          el.textContent = '+10!';
+        } else {
+          caught += 1; bonus += 2; beep(660, 0.07, 'sine');
+          el.textContent = '✓';
+        }
+        el.disabled = true; setTimeout(() => el.remove(), 180);
+        updSub();
+      };
+      area.appendChild(el);
+      setTimeout(() => { if (el.parentNode) el.remove(); }, 1400);
+    }
+
+    spawn(); spawn();
+    let ticks = 0;
+    mgTimer = setInterval(() => {
+      ticks++;
+      if (ticks % 2 === 0) spawn();
+      if (ticks % 3 === 0) {
+        timeLeft--; updSub();
+        if (timeLeft <= 0) {
+          clearInterval(mgTimer);
+          const gotStock = Math.max(1, caught);
+          s.stock += gotStock;
+          addItem(me, s.id, Math.max(1, Math.floor(gotStock / 2)));
+          me.coins += bonus;
+          addFeed(`⚡ 수확 성공! ${s.emoji} 재고 +${gotStock}, 보너스 +${bonus}원!`);
+          beep(840, 0.18, 'triangle');
+          updateHud();
+          area.innerHTML = `<div style="display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;font-size:20px;"><b>🎉 수확 끝!</b><div style="margin-top:8px;">재고 +${gotStock}개 · 코인 +${bonus}원!</div></div>`;
+        }
+      }
+    }, 333);
+  }
+
+  function startTimingMini(s) {
+    const me = players[0];
+    const base = itemPrice(s);
+    document.getElementById('shopModal').classList.add('hidden');
+    document.getElementById('miniOverlay').classList.remove('hidden');
+    const area = document.getElementById('mgArea');
+    const action = document.getElementById('mgAction');
+    document.getElementById('mgTitle').textContent = `🎯 계산 타이밍 게임!`;
+    document.getElementById('mgSub').innerHTML = `움직이는 바를 <b>⭐ 황금 칸</b>에 딱 멈추면 <b>2배 (+${base * 2}원)</b>!`;
+    area.innerHTML = `
+      <div style="display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;gap:18px;">
+        <div style="font-size:44px;">${s.emoji} 👑 💵</div>
+        <div style="position:relative;width:100%;height:34px;background:#e2e8f0;border:3px solid #1e293b;border-radius:999px;overflow:hidden;">
+          <div style="position:absolute;left:28%;width:44%;top:0;bottom:0;background:#86efac;"></div>
+          <div style="position:absolute;left:43%;width:14%;top:0;bottom:0;background:#facc15;"></div>
+          <div id="tmPin" style="position:absolute;left:0%;top:-2px;width:10px;height:36px;background:#ef4444;border:2px solid #1e293b;border-radius:4px;"></div>
+        </div>
+        <div id="tmRes" style="font-size:18px;min-height:26px;"></div>
+      </div>`;
+    action.innerHTML = `<button class="btn alt" id="tmStopBtn" type="button" style="font-size:19px;">딩동! 지금 계산! 🛎️</button>`;
+
+    let pos = 0, dir = 1, active = true;
+    const pin = document.getElementById('tmPin');
+    function tick() {
+      if (!active) return;
+      pos += dir * 2.1;
+      if (pos >= 96) { pos = 96; dir = -1; }
+      if (pos <= 0) { pos = 0; dir = 1; }
+      pin.style.left = pos + '%';
+      mgRaf = requestAnimationFrame(tick);
+    }
+    mgRaf = requestAnimationFrame(tick);
+
+    document.getElementById('tmStopBtn').onclick = () => {
+      if (!active || s.stock < 1) return;
+      active = false;
+      cancelAnimationFrame(mgRaf);
+      let pay = Math.max(5, Math.floor(base * 0.7)), msg = '😅 살짝 빗나갔어! +' + pay + '원';
+      if (pos >= 41 && pos <= 57) {
+        pay = base * 2; msg = `🌟 PERFECT!! 2배 +${pay}원!`; beep(980, 0.2, 'triangle');
+      } else if (pos >= 26 && pos <= 72) {
+        pay = base + 5; msg = `👍 GOOD! 팁 포함 +${pay}원!`; beep(760, 0.14, 'sine');
+      } else {
+        beep(280, 0.14, 'sawtooth', 0.06);
+      }
+      s.stock--; s.sales++; me.coins += pay; stats.sold++;
+      addFeed(`🛎️ 계산 결과: ${msg} (판매 ${s.sales})`);
+      document.getElementById('tmRes').innerHTML = `<b>${msg}</b>`;
+      document.getElementById('tmStopBtn').textContent = '한 번 더 계산하기!';
+      document.getElementById('tmStopBtn').onclick = () => {
+        if (s.stock > 0) startTimingMini(s);
+        else { stopMini(); openShopCounter(s); }
+      };
+      updateHud();
+    };
+  }
 
   document.getElementById('smClose').onclick = () => { document.getElementById('shopModal').classList.add('hidden'); paused = false; };
   document.getElementById('bagBtn').onclick = () => {
