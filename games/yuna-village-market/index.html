@@ -184,11 +184,13 @@
         • 🐶 <b>따라오는 펫</b>(강아지·고양이·토끼) & 🛴 <b>킥보드·자전거</b> & 모자 꾸미기!<br/>
         • 모두 <b>100원</b> 시작! 빈자리는 친구(컴퓨터)들이 알아서 돌아다녀!
       </div>
-      <div style="margin:10px 0 8px;">
+      <div style="margin:10px 0 8px;display:flex;flex-direction:column;gap:7px;">
         <input id="nickInput" type="text" maxlength="10" placeholder="내 이름 쓰기 (예: 윤아, 병도)"
           style="width:100%;padding:11px 14px;border:3px solid var(--ink);border-radius:14px;font-family:inherit;font-size:17px;text-align:center;outline:none;background:#fefce8;">
+        <input id="roomInput" type="text" maxlength="16" placeholder="방 코드 (예: YUNA, 비워두면 기본방)"
+          style="width:100%;padding:8px 12px;border:2.5px solid var(--ink);border-radius:12px;font-family:inherit;font-size:14px;text-align:center;outline:none;background:#eff6ff;text-transform:uppercase;">
       </div>
-      <div id="mpStatus" style="font-size:12px;color:#475569;margin-bottom:8px;">🌐 온라인 연결 대기 중 (이름은 게임에 바로 표시돼!)</div>
+      <div id="mpStatus" style="font-size:12px;color:#475569;margin-bottom:8px;">🌐 같은 방 코드 친구랑 실시간으로 같이 놀 수 있어!</div>
       <button class="btn" id="startBtn" type="button" style="font-size:19px;">🏪 이 이름으로 마을 입장!</button>
     </div>
   </div>
@@ -206,7 +208,7 @@
   <!-- Bag modal -->
   <div class="overlay hidden" id="bagModal">
     <div class="panel">
-      <h2>🎒 내 가방 (A)</h2>
+      <h2>🎒 내 가방</h2>
       <p id="bmShop">아직 내 가게가 없어!</p>
       <div class="bag-row" id="bmItems"></div>
       <button class="btn gray" id="bmClose" type="button">닫기</button>
@@ -261,7 +263,7 @@
   <!-- Players modal -->
   <div class="overlay hidden" id="playersModal">
     <div class="panel">
-      <h2>👥 마을 친구 8명 (A~H)</h2>
+      <h2>👥 마을 친구 8명</h2>
       <p>빈자리는 컴퓨터가 알아서 걸어 다니며 거래해!</p>
       <div id="pmList"></div>
       <button class="btn gray" id="pmClose" type="button">닫기</button>
@@ -462,9 +464,11 @@
       const msg = btn.dataset.msg;
       say(players[0], msg, 3.0);
       beep(620, 0.08, 'sine');
+      mpSend({ type: 'say', name: myNick, text: msg });
       // Nearby bot responds cutely!
       for (let i = 1; i < players.length; i++) {
         const b = players[i];
+        if (!b.isBot) continue;
         if (Math.hypot(b.x - players[0].x, b.y - players[0].y) < 340) {
           const replies = ['반가워! 😄', '어디 갈래?', '싸게 줄게!', '콜! 👍'];
           say(b, replies[Math.floor(Math.random() * replies.length)], 2.6);
@@ -509,7 +513,7 @@
   window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
   // ---- Transactions ----
-  function buyShop(p, s) {
+  function buyShop(p, s, fromNet = false) {
     if (s.owner || p.coins < SHOP_BUY_COST) return false;
     p.coins -= SHOP_BUY_COST;
     s.owner = p.id; s.stock = 5; s.level = 1;
@@ -517,25 +521,31 @@
     addItem(p, s.id, 2);
     addPopup(s.x, s.y - 70, `${dispName(p)} 가게 구매!`, COLORS[p.id]);
     addFeed(`🏪 ${dispName(p)} · ${s.emoji}${s.name} ${SHOP_BUY_COST}원 구매!`);
-    if (!p.isBot) beep(680, 0.12, 'triangle');
+    if (!p.isBot && !fromNet) {
+      beep(680, 0.12, 'triangle');
+      mpSend({ type: 'shop_buy', shopId: s.id, name: p.name });
+    }
     updateHud(); return true;
   }
 
-  function buyItem(buyer, s, customPrice = null) {
+  function buyItem(buyer, s, customPrice = null, fromNet = false) {
     const price = customPrice !== null ? customPrice : itemPrice(s);
     if (s.stock < 1 || buyer.coins < price) return false;
     const owner = s.owner ? players.find(pl => pl.id === s.owner) : null;
     buyer.coins -= price; s.stock -= 1; s.sales += 1;
     addItem(buyer, s.id, 1);
-    if (!buyer.isBot) stats.bought++;
+    if (!buyer.isBot && !fromNet) stats.bought++;
     if (owner) {
       owner.coins += price;
-      if (!owner.isBot) stats.sold++;
+      if (!owner.isBot && owner.id === 'A') stats.sold++;
       addPopup(owner.x, owner.y - 46, `+${price}원!`, '#16a34a');
       say(owner, '고마워! 💰', 2.2);
       addFeed(`🛒 ${dispName(buyer)} → ${dispName(owner)}네 ${s.emoji} 구매 (+${price}원)`);
     }
-    if (!buyer.isBot) beep(780, 0.11, 'sine');
+    if (!buyer.isBot && !fromNet) {
+      beep(780, 0.11, 'sine');
+      mpSend({ type: 'shop_item_buy', shopId: s.id, price, name: buyer.name });
+    }
     updateHud(); return true;
   }
 
@@ -662,6 +672,7 @@
           me.coins -= upCost; s.level += 1; stats.upgraded += 1;
           addFeed(`🌟 ${s.name} Lv.${s.level} 업그레이드! 판매가 +8원!`);
           say(me, `레벨업! Lv.${s.level} ✨`, 2.6);
+          mpSend({ type: 'shop_level', shopId: s.id, level: s.level });
           beep(900, 0.16, 'triangle'); updateHud(); openShopCounter(s);
         }
       };
@@ -986,66 +997,236 @@
     document.getElementById('playersModal').classList.remove('hidden');
   };
   document.getElementById('pmClose').onclick = () => { document.getElementById('playersModal').classList.add('hidden'); paused = false; };
+  const MP_WORKER_HOST = 'wss://twobak-games-room.re-since1987.workers.dev/ws/yuna-village-market/';
   let myNick = '윤아';
+  let myRoom = 'YUNA';
   let mpSocket = null;
+  let mpPeerId = null;
+  let mpIsHost = false;
+  let mpPingTimer = null;
   let lastSyncSent = 0;
+  let peerToLocalId = {}; // remote peerId -> local slot id ('B'..'H')
+
+  function sanitizeRoom(raw) {
+    const cleaned = String(raw || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').slice(0, 16);
+    return cleaned || 'YUNA';
+  }
+  function mpSend(obj) {
+    if (mpSocket && mpSocket.readyState === 1) {
+      try { mpSocket.send(JSON.stringify(obj)); } catch {}
+    }
+  }
+  function mpSendProfile() {
+    const me = players[0];
+    if (!me) return;
+    mpSend({
+      type: 'update_profile',
+      name: myNick,
+      meta: { coins: me.coins, hat: myHat, pet: myPet, ride: myRide, shopId: me.shopId || null }
+    });
+  }
+  function getOrAssignPeerSlot(peerId, name) {
+    if (!peerId || peerId === mpPeerId) return null;
+    const mapped = peerToLocalId[peerId];
+    if (mapped) {
+      const existing = players.find(p => p.id === mapped);
+      if (existing) { existing.isBot = false; existing.peerId = peerId; if (name) existing.name = name; return existing; }
+    }
+    const free = players.find((p, i) => i > 0 && p.isBot && !p.peerId);
+    if (!free) return null;
+    peerToLocalId[peerId] = free.id;
+    free.isBot = false;
+    free.peerId = peerId;
+    if (name) free.name = name;
+    return free;
+  }
+  function releasePeerSlot(peerId) {
+    const localId = peerToLocalId[peerId];
+    delete peerToLocalId[peerId];
+    if (!localId) return;
+    const p = players.find(pl => pl.id === localId);
+    if (!p) return;
+    p.isBot = true;
+    p.peerId = null;
+    p.name = BOT_NAMES[p.id] || p.id;
+    addFeed(`👋 친구가 나가서 ${p.name}(컴)이 대신 놀아!`);
+  }
+  function syncPeersList(peers) {
+    if (!Array.isArray(peers)) return;
+    const activeIds = new Set(peers.map(pr => pr.peerId));
+    Object.keys(peerToLocalId).forEach(pid => {
+      if (!activeIds.has(pid)) releasePeerSlot(pid);
+    });
+    peers.forEach(pr => {
+      if (pr.peerId === mpPeerId) {
+        mpIsHost = !!pr.isHost;
+        return;
+      }
+      const slot = getOrAssignPeerSlot(pr.peerId, pr.name);
+      if (slot && pr.meta) {
+        if (typeof pr.meta.coins === 'number') slot.coins = pr.meta.coins;
+        if (pr.meta.hat) slot.hat = pr.meta.hat;
+        if (pr.meta.pet) slot.pet = pr.meta.pet;
+        if (pr.meta.ride) slot.ride = pr.meta.ride;
+        if (pr.meta.shopId !== undefined) slot.shopId = pr.meta.shopId;
+      }
+    });
+  }
+  function buildSyncShops() {
+    return shops.map(s => {
+      const ownerP = s.owner ? playerById(s.owner) : null;
+      return {
+        id: s.id,
+        ownerPeerId: ownerP ? (ownerP.peerId || (ownerP.id === 'A' ? mpPeerId : null)) : null,
+        ownerSlotId: s.owner,
+        stock: s.stock,
+        sales: s.sales,
+        level: s.level
+      };
+    });
+  }
+  function applySyncShops(arr) {
+    if (!Array.isArray(arr)) return;
+    arr.forEach(rs => {
+      const s = shopById(rs.id);
+      if (!s) return;
+      s.stock = typeof rs.stock === 'number' ? rs.stock : s.stock;
+      s.sales = typeof rs.sales === 'number' ? rs.sales : s.sales;
+      s.level = typeof rs.level === 'number' ? rs.level : s.level;
+      if (rs.ownerPeerId) {
+        if (rs.ownerPeerId === mpPeerId) {
+          s.owner = 'A';
+          if (players[0]) players[0].shopId = s.id;
+        } else {
+          const p = getOrAssignPeerSlot(rs.ownerPeerId);
+          if (p) { s.owner = p.id; p.shopId = s.id; }
+        }
+      } else {
+        s.owner = null;
+      }
+    });
+    updateHud();
+  }
+  function closeMultiplayer() {
+    clearInterval(mpPingTimer); mpPingTimer = null;
+    peerToLocalId = {}; mpPeerId = null; mpIsHost = false;
+    if (mpSocket) {
+      try { mpSocket.onclose = null; mpSocket.close(); } catch {}
+      mpSocket = null;
+    }
+  }
   function connectMultiplayerIfAvailable() {
-    const url = window.VILLAGE_WS_URL || (location.hostname.endsWith('twobak.com') ? `wss://${location.host}/ws/yuna-village-market` : null);
+    closeMultiplayer();
     const st = document.getElementById('mpStatus');
+    const url = window.VILLAGE_WS_URL || `${MP_WORKER_HOST}${encodeURIComponent(myRoom)}?max=8`;
     if (!url || !window.WebSocket) return;
     try {
       mpSocket = new WebSocket(url);
       mpSocket.onopen = () => {
-        if (st) st.textContent = '🟢 실시간 온라인 연결됨! 친구랑 같이 움직여!';
-        mpSocket.send(JSON.stringify({ type: 'join', name: myNick }));
+        if (st) st.textContent = `🟢 [${myRoom}] 실시간 온라인 연결됨!`;
+        clearInterval(mpPingTimer);
+        mpPingTimer = setInterval(() => mpSend({ type: 'ping' }), 25000);
       };
       mpSocket.onmessage = (ev) => {
         try {
           const msg = JSON.parse(ev.data);
-          if (msg.type === 'state' && Array.isArray(msg.players)) {
-            msg.players.forEach((rp) => {
-              if (rp.name === myNick) return;
-              let slot = players.find((p, i) => i > 0 && p.name === rp.name);
-              if (!slot) slot = players.find((p, i) => i > 0 && p.isBot);
-              if (!slot) return;
-              slot.isBot = false;
-              slot.name = rp.name;
-              slot.x = rp.x; slot.y = rp.y;
-              if (typeof rp.coins === 'number') slot.coins = rp.coins;
-              if (rp.hat) slot.hat = rp.hat;
-              if (rp.pet) slot.pet = rp.pet;
-              if (rp.ride) slot.ride = rp.ride;
-            });
-          } else if (msg.type === 'say' && msg.name !== myNick) {
-            const target = players.find(p => p.name === msg.name);
-            if (target) say(target, msg.text, 2.2);
+          if (msg.type === 'welcome') {
+            mpPeerId = msg.peerId;
+            mpIsHost = !!msg.isHost;
+            syncPeersList(msg.peers);
+            mpSendProfile();
+            addFeed(`🌐 온라인 [${msg.room || myRoom}] 방 입장! (${msg.peers ? msg.peers.length : 1}명)`);
+          } else if (msg.type === 'peer_joined') {
+            syncPeersList(msg.peers);
+            const joined = msg.peer;
+            if (joined && joined.peerId !== mpPeerId) {
+              addFeed(`🎉 ${joined.name || '새 친구'} 온라인 입장!`);
+              if (mpIsHost) {
+                mpSend({ type: 'sync', to: joined.peerId, shops: buildSyncShops() });
+              }
+            }
+          } else if (msg.type === 'peers_updated') {
+            syncPeersList(msg.peers);
+          } else if (msg.type === 'peer_left') {
+            if (msg.peerId) releasePeerSlot(msg.peerId);
+            if (msg.newHostId) mpIsHost = (msg.newHostId === mpPeerId);
+            syncPeersList(msg.peers);
+          } else if (msg.type === 'sync') {
+            applySyncShops(msg.shops);
+          } else if (msg.type === 'move' && msg.from && msg.from !== mpPeerId) {
+            const slot = getOrAssignPeerSlot(msg.from, msg.name);
+            if (!slot) return;
+            if (typeof msg.x === 'number') slot.x = msg.x;
+            if (typeof msg.y === 'number') slot.y = msg.y;
+            if (typeof msg.facing === 'number') slot.facing = msg.facing;
+            if (typeof msg.walkPhase === 'number') slot.walkPhase = msg.walkPhase;
+            if (typeof msg.coins === 'number') slot.coins = msg.coins;
+            if (msg.hat) slot.hat = msg.hat;
+            if (msg.pet) slot.pet = msg.pet;
+            if (msg.ride) slot.ride = msg.ride;
+            if (msg.shopId !== undefined) slot.shopId = msg.shopId;
+          } else if (msg.type === 'say' && msg.from && msg.from !== mpPeerId) {
+            const target = getOrAssignPeerSlot(msg.from, msg.name);
+            if (target && msg.text) say(target, msg.text, 2.8);
+          } else if (msg.type === 'shop_buy' && msg.from && msg.from !== mpPeerId) {
+            const buyer = getOrAssignPeerSlot(msg.from, msg.name);
+            const s = shopById(msg.shopId);
+            if (buyer && s && !s.owner) { s.owner = null; buyShop(buyer, s, true); }
+          } else if (msg.type === 'shop_item_buy' && msg.from && msg.from !== mpPeerId) {
+            const buyer = getOrAssignPeerSlot(msg.from, msg.name);
+            const s = shopById(msg.shopId);
+            if (buyer && s) buyItem(buyer, s, msg.price, true);
+          } else if (msg.type === 'shop_level' && msg.from && msg.from !== mpPeerId) {
+            const s = shopById(msg.shopId);
+            if (s && typeof msg.level === 'number') { s.level = msg.level; }
+          } else if (msg.type === 'error' && msg.code === 'room_full') {
+            addFeed('⚠️ 방이 꽉 찼어요! (최대 8명) 다른 방 코드로 들어와 주세요.');
+            if (st) st.textContent = '⚠️ 방이 꽉 참 (최대 8명)';
           }
         } catch {}
       };
-      mpSocket.onerror = () => { if (st) st.textContent = '🟡 오프라인 연습 모드 (아빠가 서버 열면 자동 온라인!)'; };
+      mpSocket.onclose = (ev) => {
+        clearInterval(mpPingTimer); mpPingTimer = null;
+        if (ev && ev.code === 4001) {
+          if (st) st.textContent = '⚠️ 방이 꽉 찼어요 (최대 8명)';
+        } else if (st) {
+          st.textContent = '🟡 오프라인 연습 모드 (인터넷 연결 시 자동 온라인!)';
+        }
+      };
+      mpSocket.onerror = () => {
+        if (st) st.textContent = '🟡 오프라인 연습 모드 (인터넷 연결 시 자동 온라인!)';
+      };
     } catch {}
   }
 
   try {
     const saved = localStorage.getItem('yuna_village_nick');
     if (saved && document.getElementById('nickInput')) document.getElementById('nickInput').value = saved;
+    const savedRoom = localStorage.getItem('yuna_village_room');
+    if (savedRoom && document.getElementById('roomInput')) document.getElementById('roomInput').value = savedRoom;
   } catch {}
 
   document.getElementById('startBtn').onclick = () => {
     const rawNick = (document.getElementById('nickInput')?.value || '').trim();
+    const rawRoom = (document.getElementById('roomInput')?.value || '').trim();
     myNick = rawNick || '윤아';
-    try { localStorage.setItem('yuna_village_nick', myNick); } catch {}
+    myRoom = sanitizeRoom(rawRoom);
+    try {
+      localStorage.setItem('yuna_village_nick', myNick);
+      localStorage.setItem('yuna_village_room', myRoom);
+    } catch {}
     document.getElementById('startOverlay').classList.add('hidden');
     initWorld();
     players[0].name = myNick;
     players[0].isBot = false;
     for (let i = 1; i < players.length; i++) {
       players[i].isBot = true;
+      players[i].peerId = null;
       players[i].name = BOT_NAMES[players[i].id] || players[i].id;
     }
     connectMultiplayerIfAvailable();
     running = true; paused = false;
-    addFeed(`🎉 ${myNick} 입장! 100원으로 마을에서 놀아 봐!`);
+    addFeed(`🎉 ${myNick} 입장! [${myRoom}] 방에서 100원으로 놀아 봐!`);
   };
 
   // ---- Update loop ----
@@ -1084,7 +1265,19 @@
       const nowMs = performance.now();
       if (nowMs - lastSyncSent > 80) {
         lastSyncSent = nowMs;
-        mpSocket.send(JSON.stringify({ type: 'move', name: me.name, x: Math.round(me.x), y: Math.round(me.y), coins: me.coins, hat: myHat, pet: myPet, ride: myRide }));
+        mpSend({
+          type: 'move',
+          name: me.name,
+          x: Math.round(me.x),
+          y: Math.round(me.y),
+          facing: me.facing,
+          walkPhase: Math.round((me.walkPhase || 0) * 10) / 10,
+          coins: me.coins,
+          hat: myHat,
+          pet: myPet,
+          ride: myRide,
+          shopId: me.shopId || null
+        });
       }
     }
 
@@ -1217,10 +1410,11 @@
     const bob = Math.sin(p.walkPhase || 0) * 3;
     ctx.fillStyle = 'rgba(30,41,59,0.22)';
     ctx.beginPath(); ctx.ellipse(drawX, drawY + 18, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-    // Ride scooter/bike under player A!
-    if (p.id === 'A' && myRide !== 'walk') {
+    // Ride scooter/bike under player!
+    const drawRide = p.id === 'A' ? myRide : (p.ride || 'walk');
+    if (drawRide !== 'walk') {
       ctx.font = '26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText(myRide === 'bike' ? '🚲' : '🛴', drawX, drawY + 16 + bob * 0.3);
+      ctx.fillText(drawRide === 'bike' ? '🚲' : '🛴', drawX, drawY + 16 + bob * 0.3);
     }
     ctx.fillStyle = colorOverride || COLORS[p.id];
     ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 3;
@@ -1385,7 +1579,7 @@
       ctx.fillStyle = '#fff'; roundRect(s.x - 86, s.y + 34, 172, 26, 10); ctx.fill();
       ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = '#1e293b'; ctx.font = 'bold 12px Jua, sans-serif';
-      const ownerTxt = s.owner ? `${s.owner} 가게` : `빈 가게 ${SHOP_BUY_COST}원`;
+      const ownerTxt = s.owner ? `${dispOwner(s.owner)} 가게` : `빈 가게 ${SHOP_BUY_COST}원`;
       ctx.fillText(`${ownerTxt} · 재고${s.stock} · 판매${s.sales}`, s.x, s.y + 47);
       if (s.stock > 0) {
         ctx.font = '18px sans-serif';
