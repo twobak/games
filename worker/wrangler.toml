@@ -1,0 +1,13 @@
+name = "twobak-games-room"
+main = "src/index.js"
+compatibility_date = "2025-12-01"
+
+# 윤우·윤아 게임 공용 실시간 방 서버 (Workers Free 플랜)
+# 무료 플랜에서는 SQLite-backed Durable Objects(new_sqlite_classes)만 지원한다.
+[[durable_objects.bindings]]
+name = "GAME_ROOM"
+class_name = "GameRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["GameRoom"]

@@ -1,0 +1,6 @@
+# 의존성·로컬 빌드 산출물 (커밋 금지)
+node_modules/
+.wrangler/
+*.log
+.env
+.env.*
