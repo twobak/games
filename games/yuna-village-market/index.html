@@ -65,7 +65,7 @@
     flex-shrink: 0;
   }
   .players-bar {
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
   }
   .p-card {
     background: #fff; border: 2.5px solid var(--ink); border-radius: 15px;
@@ -157,10 +157,10 @@
 
   <!-- Setup screen -->
   <div class="panel" id="setupScreen">
-    <h2 style="margin:0 0 6px;font-size:21px;">A · B · C · D 4명 모이기!</h2>
-    <p style="margin:0;font-size:14px;">주사위를 굴려 가게를 정하고, 돈으로 사거나 <b>내 가방 물건으로 교환(물물교환!)</b>해 봐!</p>
+    <h2 style="margin:0 0 6px;font-size:21px;">A ~ H 최대 8명 모이기!</h2>
+    <p style="margin:0;font-size:14px;">8명이 다 안 들어오면 빈자리는 <b>컴퓨터(봇)</b>가 알아서 돌아가! 주사위 굴려 8개 가게를 하나씩 맡아 봐!</p>
     <div class="setup-grid" id="setupGrid"></div>
-    <button class="btn" id="startSetupBtn" type="button" style="width:100%;font-size:19px;">🎲 주사위로 가게 정하기 시작!</button>
+    <button class="btn" id="startSetupBtn" type="button" style="width:100%;font-size:19px;">🎲 주사위로 8명 가게 정하기 시작!</button>
   </div>
 
   <!-- Main game screen -->
@@ -219,7 +219,11 @@
     { id: 'flower',     name: '꽃집',     item: '꽃다발',   emoji: '🌸', price: 13, bg: '#ffe4e6' },
   ];
 
-  const COLORS = { A: '#ef4444', B: '#3b82f6', C: '#10b981', D: '#a855f7' };
+  const PLAYER_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+  const COLORS = {
+    A: '#ef4444', B: '#3b82f6', C: '#10b981', D: '#a855f7',
+    E: '#f97316', F: '#ec4899', G: '#06b6d4', H: '#65a30d'
+  };
   const DICE_EMOJI = ['🎲', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'];
 
   let audioCtx = null;
@@ -247,7 +251,7 @@
   };
   saveBest(bestVol);
 
-  let playerModes = { A: 'human', B: 'bot', C: 'bot', D: 'bot' };
+  let playerModes = { A: 'human', B: 'bot', C: 'bot', D: 'bot', E: 'bot', F: 'bot', G: 'bot', H: 'bot' };
   let phase = 'setup'; // 'assign' | 'play'
   let players = [];
   let shops = [];
@@ -265,14 +269,14 @@
   }
 
   function renderSetup() {
-    $('setupGrid').innerHTML = ['A', 'B', 'C', 'D'].map(id => `
+    $('setupGrid').innerHTML = PLAYER_IDS.map(id => `
       <div class="p-setup">
         <div style="display:flex;align-items:center;gap:8px;">
           <div class="p-dot" style="background:${COLORS[id]}">${id}</div>
           <b>${id}</b>
         </div>
         <button class="btn ${playerModes[id] === 'human' ? 'blue' : 'gray'}" data-pid="${id}" type="button" style="padding:6px 10px;font-size:13px;min-height:36px;">
-          ${playerModes[id] === 'human' ? '👤 사람' : '🤖 봇'}
+          ${playerModes[id] === 'human' ? '👤 사람' : '🤖 컴퓨터'}
         </button>
       </div>
     `).join('');
@@ -430,12 +434,12 @@
       if (allAssigned) {
         phase = 'play';
         turnIdx = 0;
-        addLog('✨ A·B·C·D 가게 배정 끝! 이제 주사위 굴려 사고팔고 교환하자!');
+        addLog('✨ A~H 8명 가게 배정 끝! 이제 주사위 굴려 사고팔고 교환하자!');
         busy = false;
         renderAll();
         maybeRunBot();
       } else {
-        setTimeout(nextTurn, p.mode === 'bot' ? 500 : 250);
+        setTimeout(nextTurn, p.mode === 'bot' ? 320 : 220);
       }
     });
   }
@@ -589,13 +593,13 @@
 
   $('startSetupBtn').onclick = () => {
     shops = SHOPS.map(s => ({ ...s, owner: null, stock: 3, sales: 0 }));
-    players = ['A', 'B', 'C', 'D'].map(id => ({
+    players = PLAYER_IDS.map(id => ({
       id, mode: playerModes[id], coins: 20, pos: 0, shopId: null, bag: {}
     }));
     phase = 'assign';
     turnIdx = 0;
     busy = false;
-    logs = ['🎲 주사위를 굴려 A·B·C·D의 가게를 정해 보자!'];
+    logs = ['🎲 주사위를 굴려 A~H 8명의 가게를 정해 보자! (빈자리는 컴퓨터가 자동으로 해!)'];
     $('setupScreen').classList.add('hidden');
     $('gameScreen').classList.remove('hidden');
     $('logBox').innerHTML = `<div class="log-line">${logs[0]}</div>`;
