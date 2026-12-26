@@ -279,6 +279,7 @@
   const PLAYER_IDS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
   const BOT_NAMES = { B: '민지', C: '지우', D: '서준', E: '하은', F: '도윤', G: '수아', H: '예준' };
   function dispName(p) { return p ? (p.name || BOT_NAMES[p.id] || p.id) : ''; }
+  function playerById(id) { return players.find(p => p.id === id) || null; }
   function dispOwner(oid) { const p = playerById(oid); return p ? dispName(p) : oid; }
 
   const COLORS = {
