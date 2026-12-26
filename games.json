@@ -83,6 +83,18 @@
       "title_th": "กระโดดขึ้นลงเลเวลอัป!",
       "description_th": "กระโดดขึ้นลง เก็บเหรียญเพื่อเพิ่มเลเวล",
       "tint": "#d6efff"
+    },
+    {
+      "slug": "yuna-village-market",
+      "title": "수박감자 마을 마켓",
+      "author": "yuna",
+      "emoji": "🍉",
+      "description": "주사위로 가게를 정하고 사고팔고 물물교환하는 마을 마켓 게임",
+      "title_en": "Watermelon Potato Village Market",
+      "description_en": "Roll the dice to pick a shop, then buy, sell, and barter around the village market",
+      "title_th": "ตลาดหมู่บ้านแตงโมมันฝรั่ง",
+      "description_th": "ทอยลูกเต๋าเลือกร้านค้า เดินซื้อขาย แลกเปลี่ยนสินค้า และสะสมยอดขายในตลาดหมู่บ้าน",
+      "tint": "#dcfce7"
     }
   ]
 }

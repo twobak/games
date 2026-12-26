@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>수박감자 마을 마켓</title>
+<style>
+  :root {
+    --ink: #1e293b;
+    --bg: #ecfdf5;
+    --card: #ffffff;
+    --accent: #22c55e;
+    --gold: #f59e0b;
+    --pink: #f472b6;
+    --blue: #38bdf8;
+    --purple: #a78bfa;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; min-height: 100%;
+    font-family: 'Jua', 'Pretendard', system-ui, sans-serif;
+    background: linear-gradient(180deg, #bbf7d0 0%, #fef9c3 55%, #ffedd5 100%);
+    color: var(--ink);
+  }
+  .app {
+    max-width: 720px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top, 10px) + 10px) 12px calc(env(safe-area-inset-bottom, 16px) + 22px);
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .header {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: var(--card); border: 3px solid var(--ink); border-radius: 20px;
+    padding: 10px 14px; box-shadow: 0 4px 0 rgba(30,41,59,0.2);
+  }
+  .header h1 { margin: 0; font-size: 20px; }
+  .pill {
+    background: #fef08a; border: 2px solid var(--ink); border-radius: 999px;
+    padding: 4px 10px; font-size: 13px; white-space: nowrap;
+  }
+  .btn {
+    border: 2.5px solid var(--ink); border-radius: 16px;
+    padding: 10px 14px; font-family: inherit; font-size: 16px; color: var(--ink);
+    background: #4ade80; box-shadow: 0 4px 0 rgba(30,41,59,0.22);
+    cursor: pointer; min-height: 44px;
+  }
+  .btn:active { transform: translateY(3px); box-shadow: 0 1px 0 rgba(30,41,59,0.22); }
+  .btn.alt { background: #fde68a; }
+  .btn.blue { background: #bae6fd; }
+  .btn.pink { background: #fbcfe8; }
+  .btn.gray { background: #e2e8f0; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+  .panel {
+    background: var(--card); border: 3px solid var(--ink); border-radius: 22px;
+    padding: 14px; box-shadow: 0 5px 0 rgba(30,41,59,0.18);
+  }
+  .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .p-setup {
+    border: 2.5px solid var(--ink); border-radius: 16px; padding: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: #f8fafc;
+  }
+  .p-dot {
+    width: 32px; height: 32px; border-radius: 50%; border: 2.5px solid var(--ink);
+    display: flex; align-items: center; justify-content: center; font-size: 16px; color: #fff;
+    flex-shrink: 0;
+  }
+  .players-bar {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+  }
+  .p-card {
+    background: #fff; border: 2.5px solid var(--ink); border-radius: 15px;
+    padding: 7px 6px; text-align: center; font-size: 12px;
+    box-shadow: 0 3px 0 rgba(30,41,59,0.15);
+  }
+  .p-card.active {
+    background: #fef9c3; transform: translateY(-2px);
+    box-shadow: 0 5px 0 rgba(30,41,59,0.25);
+  }
+  .p-name { display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 14px; }
+  .p-mini-dot {
+    width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); display: inline-block;
+  }
+  .board {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px;
+  }
+  @media (max-width: 440px) {
+    .board { grid-template-columns: repeat(2, 1fr); }
+  }
+  .shop {
+    border: 2.5px solid var(--ink); border-radius: 16px; padding: 8px;
+    min-height: 112px; display: flex; flex-direction: column; justify-content: space-between;
+    position: relative; box-shadow: 0 4px 0 rgba(30,41,59,0.18);
+    transition: transform 0.15s;
+  }
+  .shop.here { outline: 3px dashed #1e293b; outline-offset: -5px; }
+  .shop-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
+  .shop-emoji { font-size: 26px; line-height: 1; }
+  .shop-owner {
+    font-size: 11px; padding: 2px 6px; border-radius: 999px;
+    border: 1.5px solid var(--ink); background: #fff; white-space: nowrap;
+  }
+  .shop-title { font-size: 15px; margin: 2px 0 0; }
+  .shop-meta { font-size: 11.5px; line-height: 1.3; opacity: 0.9; }
+  .tokens { display: flex; gap: 3px; flex-wrap: wrap; margin-top: 4px; min-height: 18px; }
+  .tok {
+    width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--ink);
+    font-size: 10px; color: #fff; display: flex; align-items: center; justify-content: center;
+  }
+  .dice-box {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: #fffbeb; border: 2.5px solid var(--ink); border-radius: 18px;
+    padding: 10px 12px;
+  }
+  .dice-face {
+    width: 54px; height: 54px; border-radius: 14px; background: #fff;
+    border: 3px solid var(--ink); display: flex; align-items: center; justify-content: center;
+    font-size: 30px; box-shadow: 0 3px 0 rgba(30,41,59,0.2); flex-shrink: 0;
+  }
+  .actions { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+  .bag-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .bag-chip {
+    background: #f1f5f9; border: 2px solid var(--ink); border-radius: 999px;
+    padding: 4px 9px; font-size: 13px;
+  }
+  .log-box {
+    background: #f8fafc; border: 2px solid var(--ink); border-radius: 14px;
+    padding: 8px 10px; font-size: 13px; line-height: 1.45; min-height: 64px;
+  }
+  .log-line { border-bottom: 1px dashed #cbd5e1; padding: 2px 0; }
+  .log-line:last-child { border-bottom: none; }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15,23,42,0.55);
+    display: flex; align-items: center; justify-content: center; padding: 16px; z-index: 40;
+  }
+  .modal-bg.hidden { display: none; }
+  .modal {
+    width: 100%; max-width: 360px; background: #fffdf7;
+    border: 4px solid var(--ink); border-radius: 26px; padding: 18px;
+    box-shadow: 0 8px 0 rgba(15,23,42,0.28); max-height: 86vh; overflow-y: auto;
+  }
+  .modal h2 { margin: 0 0 8px; font-size: 22px; }
+  .modal p { margin: 6px 0; font-size: 14px; line-height: 1.45; }
+  .barter-list { display: flex; flex-direction: column; gap: 7px; margin: 10px 0; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="header">
+    <h1>🏘️ 수박감자 마을 마켓</h1>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <span class="pill">최고 거래량 <b id="bestVolTxt">0</b></span>
+      <button class="btn gray" id="resetBtn" type="button" style="padding:5px 10px;font-size:13px;min-height:34px;">새 게임</button>
+    </div>
+  </div>
+
+  <!-- Setup screen -->
+  <div class="panel" id="setupScreen">
+    <h2 style="margin:0 0 6px;font-size:21px;">A · B · C · D 4명 모이기!</h2>
+    <p style="margin:0;font-size:14px;">주사위를 굴려 가게를 정하고, 돈으로 사거나 <b>내 가방 물건으로 교환(물물교환!)</b>해 봐!</p>
+    <div class="setup-grid" id="setupGrid"></div>
+    <button class="btn" id="startSetupBtn" type="button" style="width:100%;font-size:19px;">🎲 주사위로 가게 정하기 시작!</button>
+  </div>
+
+  <!-- Main game screen -->
+  <div id="gameScreen" class="hidden" style="display:flex;flex-direction:column;gap:10px;">
+    <div class="players-bar" id="playersBar"></div>
+
+    <div class="dice-box">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+        <div class="dice-face" id="diceFace">🎲</div>
+        <div style="min-width:0;">
+          <div id="turnTitle" style="font-size:17px;">A 차례!</div>
+          <div id="turnSub" style="font-size:12.5px;opacity:0.85;">주사위를 굴려 주세요</div>
+        </div>
+      </div>
+      <button class="btn alt" id="mainRollBtn" type="button" style="white-space:nowrap;">🎲 굴리기</button>
+    </div>
+
+    <div class="board" id="boardGrid"></div>
+
+    <div class="panel" id="myPanel">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <b id="bagTitle" style="font-size:15px;">🎒 A의 가방 & 내 가게</b>
+        <span class="pill" id="phasePill">가게 정하기</span>
+      </div>
+      <div class="bag-row" id="bagRow"></div>
+      <div class="actions" id="quickActions"></div>
+    </div>
+
+    <div class="log-box" id="logBox"></div>
+  </div>
+</div>
+
+<!-- Shop interaction modal -->
+<div class="modal-bg hidden" id="shopModal">
+  <div class="modal">
+    <h2 id="mTitle">가게 도착!</h2>
+    <p id="mDesc"></p>
+    <div id="mBody" class="barter-list"></div>
+    <button class="btn gray" id="mCloseBtn" type="button" style="width:100%;">다음으로</button>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  const K_BEST = 'vdm_best_sales_v1';
+  const SHOPS = [
+    { id: 'watermelon', name: '수박밭',   item: '수박',     emoji: '🍉', price: 12, bg: '#dcfce7' },
+    { id: 'potato',     name: '감자밭',   item: '감자',     emoji: '🥔', price: 10, bg: '#fef3c7' },
+    { id: 'clothes',    name: '옷가게',   item: '예쁜 옷',  emoji: '👗', price: 20, bg: '#fce7f3' },
+    { id: 'mall',       name: '쇼핑몰',   item: '가방',     emoji: '🛍️', price: 24, bg: '#e0e7ff' },
+    { id: 'restaurant', name: '식당',     item: '라면',     emoji: '🍜', price: 15, bg: '#ffedd5' },
+    { id: 'bakery',     name: '빵집',     item: '빵',       emoji: '🍞', price: 11, bg: '#fef9c3' },
+    { id: 'cafe',       name: '카페',     item: '케이크',   emoji: '☕', price: 14, bg: '#ede9fe' },
+    { id: 'flower',     name: '꽃집',     item: '꽃다발',   emoji: '🌸', price: 13, bg: '#ffe4e6' },
+  ];
+
+  const COLORS = { A: '#ef4444', B: '#3b82f6', C: '#10b981', D: '#a855f7' };
+  const DICE_EMOJI = ['🎲', '1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣'];
+
+  let audioCtx = null;
+  function beep(freq, dur, type = 'sine', vol = 0.06) {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!audioCtx) audioCtx = new AC();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const o = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      o.type = type; o.frequency.value = freq;
+      g.gain.setValueAtTime(vol, audioCtx.currentTime);
+      g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      o.connect(g); g.connect(audioCtx.destination);
+      o.start(); o.stop(audioCtx.currentTime + dur);
+    } catch {}
+  }
+
+  let bestVol = 0;
+  try { bestVol = parseInt(localStorage.getItem(K_BEST) || '0', 10) || 0; } catch {}
+  const saveBest = (n) => {
+    if (n > bestVol) { bestVol = n; try { localStorage.setItem(K_BEST, String(bestVol)); } catch {} }
+    document.getElementById('bestVolTxt').textContent = bestVol;
+  };
+  saveBest(bestVol);
+
+  let playerModes = { A: 'human', B: 'bot', C: 'bot', D: 'bot' };
+  let phase = 'setup'; // 'assign' | 'play'
+  let players = [];
+  let shops = [];
+  let turnIdx = 0;
+  let logs = [];
+  let botTimer = null;
+  let busy = false;
+
+  const $ = (id) => document.getElementById(id);
+
+  function addLog(msg) {
+    logs.unshift(msg);
+    if (logs.length > 4) logs.pop();
+    $('logBox').innerHTML = logs.map(l => `<div class="log-line">${l}</div>`).join('');
+  }
+
+  function renderSetup() {
+    $('setupGrid').innerHTML = ['A', 'B', 'C', 'D'].map(id => `
+      <div class="p-setup">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="p-dot" style="background:${COLORS[id]}">${id}</div>
+          <b>${id}</b>
+        </div>
+        <button class="btn ${playerModes[id] === 'human' ? 'blue' : 'gray'}" data-pid="${id}" type="button" style="padding:6px 10px;font-size:13px;min-height:36px;">
+          ${playerModes[id] === 'human' ? '👤 사람' : '🤖 봇'}
+        </button>
+      </div>
+    `).join('');
+    $('setupGrid').querySelectorAll('button').forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.pid;
+        playerModes[id] = playerModes[id] === 'human' ? 'bot' : 'human';
+        renderSetup();
+      };
+    });
+  }
+
+  function bagCount(p) {
+    return Object.values(p.bag).reduce((a, b) => a + b, 0);
+  }
+  function addItem(p, shopId, n = 1) {
+    p.bag[shopId] = (p.bag[shopId] || 0) + n;
+  }
+  function shopById(id) { return shops.find(s => s.id === id); }
+  function totalSales() { return shops.reduce((a, s) => a + s.sales, 0); }
+
+  function renderAll() {
+    const cur = players[turnIdx];
+    $('playersBar').innerHTML = players.map((p, i) => {
+      const own = p.shopId ? shopById(p.shopId) : null;
+      return `
+        <div class="p-card ${i === turnIdx ? 'active' : ''}">
+          <div class="p-name"><span class="p-mini-dot" style="background:${COLORS[p.id]}"></span><b>${p.id}</b>${p.mode === 'bot' ? '🤖' : ''}</div>
+          <div>🪙 <b>${p.coins}</b></div>
+          <div>🎒 ${bagCount(p)} · ${own ? own.emoji + own.sales : '미정'}</div>
+        </div>
+      `;
+    }).join('');
+
+    $('boardGrid').innerHTML = shops.map((s, idx) => {
+      const ownerP = s.owner ? players.find(p => p.id === s.owner) : null;
+      const here = players.filter(p => p.pos === idx);
+      return `
+        <div class="shop ${here.length ? 'here' : ''}" style="background:${s.bg}">
+          <div class="shop-top">
+            <div class="shop-emoji">${s.emoji}</div>
+            <div class="shop-owner">${ownerP ? `<b style="color:${COLORS[ownerP.id]}">${ownerP.id}</b> 가게` : '빈 가게'}</div>
+          </div>
+          <div>
+            <div class="shop-title">${s.name}</div>
+            <div class="shop-meta">
+              ${s.item} <b>${s.price}원</b><br/>
+              재고 <b>${s.stock}</b> · 거래량 <b>${s.sales}</b>
+            </div>
+          </div>
+          <div class="tokens">
+            ${here.map(p => `<div class="tok" style="background:${COLORS[p.id]}">${p.id}</div>`).join('')}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    $('phasePill').textContent = phase === 'assign' ? '1단계: 주사위 가게 뽑기' : '2단계: 자유 거래 & 판매';
+    $('turnTitle').textContent = `${cur.id}${cur.mode === 'bot' ? '(봇)' : ''} 차례!`;
+    $('turnSub').textContent = phase === 'assign'
+      ? '주사위를 굴려 내 가게를 정해!'
+      : '주사위를 굴려 마을 가게로 이동해!';
+
+    $('bagTitle').textContent = `🎒 ${cur.id}의 가방 (물물교환용)`;
+    const entries = Object.entries(cur.bag).filter(([, v]) => v > 0);
+    $('bagRow').innerHTML = entries.length
+      ? entries.map(([sid, v]) => {
+          const sp = shopById(sid);
+          return `<span class="bag-chip">${sp.emoji} ${sp.item} ×${v}</span>`;
+        }).join('')
+      : `<span style="font-size:13px;opacity:0.7;">아직 물건이 없어요 (가게에서 만들거나 사 와요!)</span>`;
+
+    // Quick free-sell action for current player's own shop ("그냥 막 팔면 돼!")
+    if (phase === 'play' && cur.mode === 'human' && cur.shopId) {
+      const myShop = shopById(cur.shopId);
+      $('quickActions').innerHTML = `
+        <button class="btn blue" id="makeBtn" type="button" style="font-size:14px;">${myShop.emoji} ${myShop.item} 2개 만들어 진열</button>
+        <button class="btn pink" id="sellNpcBtn" type="button" style="font-size:14px;" ${myShop.stock < 1 ? 'disabled' : ''}>💸 마을 손님에게 바로 팔기 (+${myShop.price}원)</button>
+      `;
+      $('makeBtn').onclick = () => {
+        myShop.stock += 2;
+        addItem(cur, myShop.id, 1);
+        beep(640, 0.1, 'triangle');
+        addLog(`${cur.id}가 ${myShop.name}에 ${myShop.emoji}${myShop.item} 재고 +2 & 가방 +1 챙겼어!`);
+        renderAll();
+      };
+      $('sellNpcBtn').onclick = () => {
+        if (myShop.stock < 1) return;
+        myShop.stock -= 1;
+        myShop.sales += 1;
+        cur.coins += myShop.price;
+        saveBest(totalSales());
+        beep(820, 0.12, 'sine');
+        addLog(`💰 마을 손님이 ${cur.id}의 ${myShop.name}에서 ${myShop.emoji} 샀어! +${myShop.price}원 (거래량 ${myShop.sales})`);
+        renderAll();
+      };
+    } else {
+      $('quickActions').innerHTML = '';
+    }
+
+    $('mainRollBtn').disabled = busy || cur.mode === 'bot';
+  }
+
+  function nextTurn() {
+    busy = false;
+    turnIdx = (turnIdx + 1) % players.length;
+    renderAll();
+    maybeRunBot();
+  }
+
+  function openModal(title, desc, buttonsHtml) {
+    $('mTitle').textContent = title;
+    $('mDesc').innerHTML = desc;
+    $('mBody').innerHTML = buttonsHtml;
+    $('shopModal').classList.remove('hidden');
+  }
+
+  function closeModalAndNext() {
+    $('shopModal').classList.add('hidden');
+    nextTurn();
+  }
+
+  $('mCloseBtn').onclick = closeModalAndNext;
+
+  function rollOnce(cb) {
+    if (busy) return;
+    busy = true;
+    renderAll();
+    let ticks = 0;
+    const iv = setInterval(() => {
+      const n = 1 + Math.floor(Math.random() * 6);
+      $('diceFace').textContent = DICE_EMOJI[n];
+      ticks++;
+      if (ticks >= 7) {
+        clearInterval(iv);
+        beep(520 + n * 40, 0.1, 'triangle');
+        cb(n);
+      }
+    }, 65);
+  }
+
+  function doAssignRoll() {
+    const p = players[turnIdx];
+    rollOnce((roll) => {
+      const free = shops.filter(s => !s.owner);
+      const picked = free[roll % free.length];
+      picked.owner = p.id;
+      picked.stock = 4;
+      p.shopId = picked.id;
+      p.pos = shops.indexOf(picked);
+      addItem(p, picked.id, 2);
+      addLog(`🎲 ${p.id} 주사위 ${roll}! → <b>${picked.emoji} ${picked.name}</b> 당첨! (${picked.item} 2개 가방 지급)`);
+
+      const allAssigned = players.every(pl => !!pl.shopId);
+      if (allAssigned) {
+        phase = 'play';
+        turnIdx = 0;
+        addLog('✨ A·B·C·D 가게 배정 끝! 이제 주사위 굴려 사고팔고 교환하자!');
+        busy = false;
+        renderAll();
+        maybeRunBot();
+      } else {
+        setTimeout(nextTurn, p.mode === 'bot' ? 500 : 250);
+      }
+    });
+  }
+
+  function buyFromShop(buyer, s) {
+    const owner = s.owner ? players.find(p => p.id === s.owner) : null;
+    if (buyer.coins < s.price || s.stock < 1) return false;
+    buyer.coins -= s.price;
+    s.stock -= 1;
+    s.sales += 1;
+    addItem(buyer, s.id, 1);
+    if (owner) {
+      owner.coins += s.price;
+      addLog(`🛒 ${buyer.id}가 ${owner.id}의 ${s.name}에서 ${s.emoji} 구매! ${owner.id}에게 <b>+${s.price}원</b> (거래량 ${s.sales})`);
+    } else {
+      addLog(`🛒 ${buyer.id}가 ${s.name}에서 ${s.emoji} 구매! (-${s.price}원)`);
+    }
+    saveBest(totalSales());
+    beep(780, 0.12, 'sine');
+    return true;
+  }
+
+  function barterWithShop(visitor, s, giveShopId) {
+    const owner = s.owner ? players.find(p => p.id === s.owner) : null;
+    const giveShop = shopById(giveShopId);
+    if (!visitor.bag[giveShopId] || visitor.bag[giveShopId] < 1 || s.stock < 1) return false;
+    visitor.bag[giveShopId] -= 1;
+    s.stock -= 1;
+    s.sales += 1;
+    addItem(visitor, s.id, 1);
+    if (owner) {
+      addItem(owner, giveShopId, 1);
+      addLog(`🔄 물물교환! ${visitor.id}의 ${giveShop.emoji}${giveShop.item} ↔ ${owner.id}의 ${s.emoji}${s.item}! (거래량 ${s.sales})`);
+    } else {
+      addLog(`🔄 교환! ${visitor.id}의 ${giveShop.emoji}${giveShop.item} → ${s.emoji}${s.item}!`);
+    }
+    saveBest(totalSales());
+    beep(660, 0.14, 'triangle');
+    return true;
+  }
+
+  function doPlayRoll() {
+    const p = players[turnIdx];
+    rollOnce((roll) => {
+      p.pos = (p.pos + roll) % shops.length;
+      const s = shops[p.pos];
+      renderAll();
+
+      if (p.mode === 'bot') {
+        handleBotLanding(p, s);
+        return;
+      }
+
+      // Human landing!
+      const owner = s.owner ? players.find(pl => pl.id === s.owner) : null;
+      if (owner && owner.id === p.id) {
+        s.stock += 2;
+        addItem(p, s.id, 1);
+        addLog(`🏠 ${p.id}가 자기 ${s.name} 도착! 재고 +2, 가방 +1`);
+        openModal(`${s.emoji} 내 가게 도착!`, `${s.name}에서 ${s.item}을 새로 만들어 뒀어! (재고 ${s.stock}개 · 거래량 ${s.sales}개)`, `
+          <button class="btn pink" id="mQuickSell" type="button">💸 마을 손님에게 바로 팔기 (+${s.price}원)</button>
+        `);
+        $('mQuickSell').onclick = () => {
+          if (s.stock > 0) {
+            s.stock--; s.sales++; p.coins += s.price;
+            saveBest(totalSales());
+            addLog(`💰 ${p.id}가 ${s.name}에서 바로 판매! +${s.price}원`);
+            beep(820, 0.12, 'sine');
+          }
+          closeModalAndNext();
+        };
+        return;
+      }
+
+      // Visit another player's shop OR empty shop
+      const canBuy = p.coins >= s.price && s.stock > 0;
+      const tradable = Object.entries(p.bag).filter(([sid, cnt]) => cnt > 0 && sid !== s.id);
+      let html = '';
+      if (s.stock > 0) {
+        html += `<button class="btn" id="mBuyBtn" type="button" ${canBuy ? '' : 'disabled'}>🪙 ${s.price}원으로 사기 ${owner ? `(${owner.id}가 받아요!)` : ''}</button>`;
+        if (!canBuy && p.coins < s.price) {
+          html += `<p style="color:#dc2626;margin:4px 0 0;">돈이 부족해! 아래 <b>가방 물건으로 교환</b>할 수 있어!</p>`;
+        }
+        if (tradable.length) {
+          tradable.forEach(([sid, cnt]) => {
+            const g = shopById(sid);
+            html += `<button class="btn pink m-barter" data-sid="${sid}" type="button">🔄 ${g.emoji} ${g.item}(보유 ${cnt}) 가져가서 교환하기</button>`;
+          });
+        }
+      } else {
+        html += `<p>재고가 다 팔렸어! 다음 차례에 다시 와 보자.</p>`;
+      }
+
+      openModal(
+        `${s.emoji} ${owner ? owner.id + '의 ' : ''}${s.name}`,
+        `판매 상품: <b>${s.item}</b> · 가격 <b>${s.price}원</b> · 재고 <b>${s.stock}</b> · 거래량 <b>${s.sales}</b>`,
+        html
+      );
+      if ($('mBuyBtn')) {
+        $('mBuyBtn').onclick = () => {
+          buyFromShop(p, s);
+          closeModalAndNext();
+        };
+      }
+      $('mBody').querySelectorAll('.m-barter').forEach(b => {
+        b.onclick = () => {
+          barterWithShop(p, s, b.dataset.sid);
+          closeModalAndNext();
+        };
+      });
+    });
+  }
+
+  function handleBotLanding(bot, s) {
+    setTimeout(() => {
+      const owner = s.owner ? players.find(pl => pl.id === s.owner) : null;
+      if (owner && owner.id === bot.id) {
+        s.stock += 2;
+        s.sales += 1;
+        bot.coins += s.price;
+        s.stock -= 1;
+        saveBest(totalSales());
+        addLog(`🤖 ${bot.id}가 자기 ${s.name}에서 물건 만들어 팔았어! +${s.price}원`);
+      } else if (s.stock > 0 && bot.coins >= s.price) {
+        buyFromShop(bot, s);
+      } else if (s.stock > 0) {
+        const tradable = Object.entries(bot.bag).find(([sid, cnt]) => cnt > 0 && sid !== s.id);
+        if (tradable) barterWithShop(bot, s, tradable[0]);
+        else addLog(`🤖 ${bot.id}는 돈도 바꿀 물건도 없어서 구경만 했어!`);
+      } else {
+        addLog(`🤖 ${bot.id}가 ${s.name}에 왔는데 재고가 없었어!`);
+      }
+      nextTurn();
+    }, 550);
+  }
+
+  function maybeRunBot() {
+    clearTimeout(botTimer);
+    const cur = players[turnIdx];
+    if (!cur || cur.mode !== 'bot' || busy) return;
+    botTimer = setTimeout(() => {
+      if (phase === 'assign') doAssignRoll();
+      else doPlayRoll();
+    }, 650);
+  }
+
+  $('mainRollBtn').onclick = () => {
+    if (phase === 'assign') doAssignRoll();
+    else doPlayRoll();
+  };
+
+  $('startSetupBtn').onclick = () => {
+    shops = SHOPS.map(s => ({ ...s, owner: null, stock: 3, sales: 0 }));
+    players = ['A', 'B', 'C', 'D'].map(id => ({
+      id, mode: playerModes[id], coins: 20, pos: 0, shopId: null, bag: {}
+    }));
+    phase = 'assign';
+    turnIdx = 0;
+    busy = false;
+    logs = ['🎲 주사위를 굴려 A·B·C·D의 가게를 정해 보자!'];
+    $('setupScreen').classList.add('hidden');
+    $('gameScreen').classList.remove('hidden');
+    $('logBox').innerHTML = `<div class="log-line">${logs[0]}</div>`;
+    renderAll();
+    maybeRunBot();
+  };
+
+  $('resetBtn').onclick = () => {
+    clearTimeout(botTimer);
+    $('shopModal').classList.add('hidden');
+    $('gameScreen').classList.add('hidden');
+    $('setupScreen').classList.remove('hidden');
+    renderSetup();
+  };
+
+  renderSetup();
+})();
+</script>
+</body>
+</html>
