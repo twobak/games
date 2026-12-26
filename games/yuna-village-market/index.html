@@ -593,6 +593,32 @@
       sell.onclick = () => startTimingMini(s);
       body.appendChild(sell);
 
+      // Put items from your own bag directly onto your shop shelf!
+      const bagEntries = Object.entries(me.bag).filter(([, cnt]) => cnt > 0);
+      if (bagEntries.length) {
+        const lbl = document.createElement('p');
+        lbl.innerHTML = '<b>📦 가방 물건을 내 가게에 올려놓기 (+재고 & 판매!)</b>';
+        lbl.style.marginTop = '10px';
+        body.appendChild(lbl);
+        bagEntries.forEach(([sid, cnt]) => {
+          const g = shopById(sid);
+          const putBtn = document.createElement('button');
+          putBtn.className = 'btn alt'; putBtn.type = 'button';
+          putBtn.textContent = `➕ ${g.emoji} ${g.item}(보유 ${cnt}) 가게에 올려놓기 (+재고 1)`;
+          putBtn.onclick = () => {
+            if (me.bag[sid] > 0) {
+              me.bag[sid] -= 1;
+              s.stock += 1;
+              addFeed(`📦 ${g.emoji}${g.item}을 내 ${s.name} 진열대에 올려놨어! (재고 ${s.stock})`);
+              beep(720, 0.1, 'triangle');
+              updateHud();
+              openShopCounter(s);
+            }
+          };
+          body.appendChild(putBtn);
+        });
+      }
+
       const upCost = 45 * s.level;
       const up = document.createElement('button'); up.className = 'btn purple'; up.type = 'button';
       up.disabled = me.coins < upCost || s.level >= 5;
@@ -748,8 +774,8 @@
       <div style="display:flex;height:100%;flex-direction:column;align-items:center;justify-content:center;padding:0 16px;gap:18px;">
         <div style="font-size:44px;">${s.emoji} 👑 💵</div>
         <div style="position:relative;width:100%;height:34px;background:#e2e8f0;border:3px solid #1e293b;border-radius:999px;overflow:hidden;">
-          <div style="position:absolute;left:28%;width:44%;top:0;bottom:0;background:#86efac;"></div>
-          <div style="position:absolute;left:43%;width:14%;top:0;bottom:0;background:#facc15;"></div>
+          <div style="position:absolute;left:22%;width:56%;top:0;bottom:0;background:#86efac;"></div>
+          <div style="position:absolute;left:38%;width:24%;top:0;bottom:0;background:#facc15;"></div>
           <div id="tmPin" style="position:absolute;left:0%;top:-2px;width:10px;height:36px;background:#ef4444;border:2px solid #1e293b;border-radius:4px;"></div>
         </div>
         <div id="tmRes" style="font-size:18px;min-height:26px;"></div>
@@ -760,7 +786,7 @@
     const pin = document.getElementById('tmPin');
     function tick() {
       if (!active) return;
-      pos += dir * 2.1;
+      pos += dir * 1.45;
       if (pos >= 96) { pos = 96; dir = -1; }
       if (pos <= 0) { pos = 0; dir = 1; }
       pin.style.left = pos + '%';
@@ -773,9 +799,9 @@
       active = false;
       cancelAnimationFrame(mgRaf);
       let pay = Math.max(5, Math.floor(base * 0.7)), msg = '😅 살짝 빗나갔어! +' + pay + '원';
-      if (pos >= 41 && pos <= 57) {
+      if (pos >= 36 && pos <= 62) {
         pay = base * 2; msg = `🌟 PERFECT!! 2배 +${pay}원!`; beep(980, 0.2, 'triangle');
-      } else if (pos >= 26 && pos <= 72) {
+      } else if (pos >= 20 && pos <= 78) {
         pay = base + 5; msg = `👍 GOOD! 팁 포함 +${pay}원!`; beep(760, 0.14, 'sine');
       } else {
         beep(280, 0.14, 'sawtooth', 0.06);
@@ -1090,7 +1116,7 @@
     for (let i = 0; i < Math.min(5, Math.max(1, s.stock)); i++) {
       ctx.fillText(s.stock > 0 ? s.emoji : '📦', W / 2 - 88 + i * 44, H * 0.34 + 26);
     }
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 13px Jua, sans-serif';
+    ctx.fillStyle = '#1e293b'; ctx.font = 'bold 13.5px Jua, sans-serif';
     ctx.fillText(`계산대 (재고 ${s.stock} · 판매 ${s.sales})`, W / 2, H * 0.34 + 70);
 
     // Exit door mat
