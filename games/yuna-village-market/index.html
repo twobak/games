@@ -158,9 +158,9 @@
   <!-- Setup screen -->
   <div class="panel" id="setupScreen">
     <h2 style="margin:0 0 6px;font-size:21px;">A ~ H 최대 8명 모이기!</h2>
-    <p style="margin:0;font-size:14px;">8명이 다 안 들어오면 빈자리는 <b>컴퓨터(봇)</b>가 알아서 돌아가! 주사위 굴려 8개 가게를 하나씩 맡아 봐!</p>
+    <p style="margin:0;font-size:14px;">모두 <b>100원</b>을 받고 시작해! 주사위 없이 원하는 <b>밭·가게를 사서</b> 자유롭게 사고팔고 교환해 봐! (빈자리는 컴퓨터가 자동으로!)</p>
     <div class="setup-grid" id="setupGrid"></div>
-    <button class="btn" id="startSetupBtn" type="button" style="width:100%;font-size:19px;">🎲 주사위로 8명 가게 정하기 시작!</button>
+    <button class="btn" id="startSetupBtn" type="button" style="width:100%;font-size:19px;">🏪 100원 받고 마을 시작!</button>
   </div>
 
   <!-- Main game screen -->
@@ -169,13 +169,13 @@
 
     <div class="dice-box">
       <div style="display:flex;align-items:center;gap:10px;min-width:0;">
-        <div class="dice-face" id="diceFace">🎲</div>
+        <div class="dice-face" id="diceFace">🏪</div>
         <div style="min-width:0;">
           <div id="turnTitle" style="font-size:17px;">A 차례!</div>
-          <div id="turnSub" style="font-size:12.5px;opacity:0.85;">주사위를 굴려 주세요</div>
+          <div id="turnSub" style="font-size:12.5px;opacity:0.85;">원하는 가게(밭)를 직접 눌러 봐!</div>
         </div>
       </div>
-      <button class="btn alt" id="mainRollBtn" type="button" style="white-space:nowrap;">🎲 굴리기</button>
+      <button class="btn alt" id="mainRollBtn" type="button" style="white-space:nowrap;">다음 차례 ▶</button>
     </div>
 
     <div class="board" id="boardGrid"></div>
@@ -207,6 +207,7 @@
 (() => {
   'use strict';
 
+  const SHOP_BUY_COST = 40;
   const K_BEST = 'vdm_best_sales_v1';
   const SHOPS = [
     { id: 'watermelon', name: '수박밭',   item: '수박',     emoji: '🍉', price: 12, bg: '#dcfce7' },
@@ -315,10 +316,10 @@
       const ownerP = s.owner ? players.find(p => p.id === s.owner) : null;
       const here = players.filter(p => p.pos === idx);
       return `
-        <div class="shop ${here.length ? 'here' : ''}" style="background:${s.bg}">
+        <div class="shop ${here.length ? 'here' : ''}" data-shop-idx="${idx}" style="background:${s.bg};cursor:pointer;">
           <div class="shop-top">
             <div class="shop-emoji">${s.emoji}</div>
-            <div class="shop-owner">${ownerP ? `<b style="color:${COLORS[ownerP.id]}">${ownerP.id}</b> 가게` : '빈 가게'}</div>
+            <div class="shop-owner">${ownerP ? `<b style="color:${COLORS[ownerP.id]}">${ownerP.id}</b> 가게` : `빈 가게 · ${SHOP_BUY_COST}원`}</div>
           </div>
           <div>
             <div class="shop-title">${s.name}</div>
@@ -333,12 +334,20 @@
         </div>
       `;
     }).join('');
+    $('boardGrid').querySelectorAll('.shop').forEach(card => {
+      card.onclick = () => {
+        if (busy || cur.mode === 'bot') return;
+        const idx = parseInt(card.dataset.shopIdx, 10);
+        visitShop(cur, idx);
+      };
+    });
 
-    $('phasePill').textContent = phase === 'assign' ? '1단계: 주사위 가게 뽑기' : '2단계: 자유 거래 & 판매';
-    $('turnTitle').textContent = `${cur.id}${cur.mode === 'bot' ? '(봇)' : ''} 차례!`;
-    $('turnSub').textContent = phase === 'assign'
-      ? '주사위를 굴려 내 가게를 정해!'
-      : '주사위를 굴려 마을 가게로 이동해!';
+    $('phasePill').textContent = phase === 'buy' ? '1단계: 100원으로 가게·밭 사기' : '2단계: 자유 거래 & 판매';
+    $('diceFace').textContent = phase === 'buy' ? '🏪' : '🛒';
+    $('turnTitle').textContent = `${cur.id}${cur.mode === 'bot' ? '(컴퓨터)' : ''} 차례! (🪙${cur.coins}원)`;
+    $('turnSub').textContent = phase === 'buy'
+      ? `빈 가게·밭을 눌러 ${SHOP_BUY_COST}원으로 사 봐!`
+      : '원하는 가게를 직접 눌러 사거나 교환해!';
 
     $('bagTitle').textContent = `🎒 ${cur.id}의 가방 (물물교환용)`;
     const entries = Object.entries(cur.bag).filter(([, v]) => v > 0);
@@ -576,30 +585,133 @@
     }, 550);
   }
 
+  function visitShop(p, idx) {
+    const s = shops[idx];
+    p.pos = idx;
+    renderAll();
+
+    // Buy phase: buy an empty shop/farm with starting 100 coins!
+    if (phase === 'buy') {
+      if (s.owner) {
+        addLog(`⚠️ ${s.name}은 이미 ${s.owner}가 샀어! 다른 빈 가게를 눌러 봐.`);
+        return;
+      }
+      if (p.coins < SHOP_BUY_COST) {
+        addLog(`⚠️ 돈이 부족해서 ${s.name}을 못 샀어!`);
+        return;
+      }
+      p.coins -= SHOP_BUY_COST;
+      s.owner = p.id;
+      s.stock = 4;
+      p.shopId = s.id;
+      addItem(p, s.id, 2);
+      beep(660, 0.12, 'triangle');
+      addLog(`🏪 ${p.id}가 <b>${s.emoji} ${s.name}</b>을 ${SHOP_BUY_COST}원에 샀어! (남은 돈 ${p.coins}원)`);
+      if (players.every(pl => !!pl.shopId)) {
+        phase = 'play';
+        turnIdx = 0;
+        addLog('✨ 모두 가게·밭 구매 끝! 이제 주사위 없이 원하는 가게를 눌러 사고팔고 교환하자!');
+        busy = false;
+        renderAll();
+        maybeRunBot();
+      } else {
+        setTimeout(nextTurn, p.mode === 'bot' ? 280 : 120);
+      }
+      return;
+    }
+
+    // Play phase: no dice! Go directly to any shop!
+    const owner = s.owner ? players.find(pl => pl.id === s.owner) : null;
+    if (p.mode === 'bot') {
+      handleBotLanding(p, s);
+      return;
+    }
+
+    if (owner && owner.id === p.id) {
+      s.stock += 2;
+      addItem(p, s.id, 1);
+      addLog(`🏠 ${p.id}가 자기 ${s.name} 도착! 재고 +2, 가방 +1`);
+      openModal(`${s.emoji} 내 가게 관리`, `${s.name}에서 ${s.item}을 새로 만들어 뒀어! (재고 ${s.stock}개 · 거래량 ${s.sales}개)`, `
+        <button class="btn pink" id="mQuickSell" type="button">💸 마을 손님에게 바로 팔기 (+${s.price}원)</button>
+      `);
+      $('mQuickSell').onclick = () => {
+        if (s.stock > 0) {
+          s.stock--; s.sales++; p.coins += s.price;
+          saveBest(totalSales());
+          addLog(`💰 ${p.id}가 ${s.name}에서 바로 판매! +${s.price}원`);
+          beep(820, 0.12, 'sine');
+        }
+        closeModalAndNext();
+      };
+      return;
+    }
+
+    const canBuy = p.coins >= s.price && s.stock > 0;
+    const tradable = Object.entries(p.bag).filter(([sid, cnt]) => cnt > 0 && sid !== s.id);
+    let html = '';
+    if (s.stock > 0) {
+      html += `<button class="btn" id="mBuyBtn" type="button" ${canBuy ? '' : 'disabled'}>🪙 ${s.price}원으로 사기 ${owner ? `(${owner.id}가 받아요!)` : ''}</button>`;
+      if (!canBuy && p.coins < s.price) {
+        html += `<p style="color:#dc2626;margin:4px 0 0;">돈이 부족해! 아래 <b>가방 물건으로 교환</b>할 수 있어!</p>`;
+      }
+      if (tradable.length) {
+        tradable.forEach(([sid, cnt]) => {
+          const g = shopById(sid);
+          html += `<button class="btn pink m-barter" data-sid="${sid}" type="button">🔄 ${g.emoji} ${g.item}(보유 ${cnt}) 가져가서 교환하기</button>`;
+        });
+      }
+    } else {
+      html += `<p>재고가 다 팔렸어! 다음 차례에 다시 와 보자.</p>`;
+    }
+
+    openModal(
+      `${s.emoji} ${owner ? owner.id + '의 ' : ''}${s.name}`,
+      `판매 상품: <b>${s.item}</b> · 가격 <b>${s.price}원</b> · 재고 <b>${s.stock}</b> · 거래량 <b>${s.sales}</b>`,
+      html
+    );
+    if ($('mBuyBtn')) {
+      $('mBuyBtn').onclick = () => {
+        buyFromShop(p, s);
+        closeModalAndNext();
+      };
+    }
+    $('mBody').querySelectorAll('.m-barter').forEach(b => {
+      b.onclick = () => {
+        barterWithShop(p, s, b.dataset.sid);
+        closeModalAndNext();
+      };
+    });
+  }
+
   function maybeRunBot() {
     clearTimeout(botTimer);
     const cur = players[turnIdx];
     if (!cur || cur.mode !== 'bot' || busy) return;
     botTimer = setTimeout(() => {
-      if (phase === 'assign') doAssignRoll();
-      else doPlayRoll();
-    }, 650);
+      if (phase === 'buy') {
+        const freeIdx = shops.findIndex(s => !s.owner);
+        if (freeIdx >= 0) visitShop(cur, freeIdx);
+      } else {
+        const targetIdx = Math.floor(Math.random() * shops.length);
+        visitShop(cur, targetIdx);
+      }
+    }, 450);
   }
 
   $('mainRollBtn').onclick = () => {
-    if (phase === 'assign') doAssignRoll();
-    else doPlayRoll();
+    if (busy) return;
+    nextTurn();
   };
 
   $('startSetupBtn').onclick = () => {
     shops = SHOPS.map(s => ({ ...s, owner: null, stock: 3, sales: 0 }));
     players = PLAYER_IDS.map(id => ({
-      id, mode: playerModes[id], coins: 20, pos: 0, shopId: null, bag: {}
+      id, mode: playerModes[id], coins: 100, pos: 0, shopId: null, bag: {}
     }));
-    phase = 'assign';
+    phase = 'buy';
     turnIdx = 0;
     busy = false;
-    logs = ['🎲 주사위를 굴려 A~H 8명의 가게를 정해 보자! (빈자리는 컴퓨터가 자동으로 해!)'];
+    logs = [`💰 모두 100원씩 받았어! 빈 가게·밭(${SHOP_BUY_COST}원)을 하나씩 눌러서 사 봐! (주사위 없음!)`];
     $('setupScreen').classList.add('hidden');
     $('gameScreen').classList.remove('hidden');
     $('logBox').innerHTML = `<div class="log-line">${logs[0]}</div>`;
